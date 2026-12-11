@@ -1,98 +1,207 @@
-# BridgeLearn: Learning Transfer Detector
+# BridgeLearn
 
-Team CodeChads, CMRIT. Theme: AI for Education.
+**A learning transfer detector for CBSE and ICSE students, Classes 1–12.**
 
-When a student opens a new chapter, BridgeLearn shows what they already know from another subject or an earlier class ("Remember? You already know this"). A 2-question check follows. If an answer is wrong, it diagnoses why: the maths slipped, the idea needs a refresh, or the memory has faded. Then it plays a short animated refresher and offers a practice game and a retry question. The student gets a second retry, and if they are still stuck, a note goes to the teacher. If both answers are right, the student goes to a "what's actually new" screen that lists what they already know and what to focus on.
+> *"Remember? You already know this."*
 
-Browser Back and Forward work across every screen. Reading aloud is off by default: turn it on in Settings or with the lesson's Read aloud button.
+BridgeLearn finds where a new chapter reuses an idea the student has already learned, in an earlier class or in another subject. It checks whether that idea is still there, and when an answer goes wrong it works out why.
+
+**Live demo:** https://claude.ai/artifact/TbSuqbEs1kj1JrK27dDy4K
+
+Built by **Team CodeChads, CMRIT** · Theme: **AI for Education**
+
+---
+
+## Contents
+
+- [The problem](#the-problem)
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Live demo](#live-demo)
+- [Running locally](#running-locally)
+- [Architecture](#architecture)
+- [Diagnosis pipeline](#diagnosis-pipeline)
+- [Data and privacy](#data-and-privacy)
+- [Configuration](#configuration)
+- [Syllabus pipeline](#syllabus-pipeline)
+- [Roadmap](#roadmap)
+
+---
+
+## The problem
+
+Students learn the same idea several times under different names. Direct proportion is `y = k × x` in Maths, `F = m × a` in Physics and `n = M × V` in Chemistry. Each subject teaches it as if it were new. The result:
+
+- Students relearn what they already know, which wastes classroom time.
+- Students who have forgotten a prerequisite fall behind, and nobody sees the cause.
+- Teachers see a wrong answer, but not whether the maths, the concept or the memory failed.
+
+## How it works
+
+When a student opens a chapter, BridgeLearn runs four steps:
+
+| Step | What happens |
+|---|---|
+| **1. Detect** | It finds every earlier chapter that shares a concept, across subjects and classes. |
+| **2. Translate** | It maps old notation to new notation, for example `y = k × x → F = m × a`. |
+| **3. Check** | A short 2–3 question check. If every answer is right, the student skips ahead to what is actually new. |
+| **4. Diagnose** | If an answer is wrong, it decides which of three things went wrong: *the maths slipped*, *the idea needs a refresh*, or *the memory has faded*. |
+
+After a diagnosis, the student gets help in stages. Each stage runs only if the one before it doesn't fix the problem:
+
+1. A targeted animated refresher, then a practice game.
+2. A retry question.
+3. Flash-card hints and a final question.
+4. A full step-by-step explanation, and a note to the teacher.
+
+### Bridge types
+
+| Type | Meaning |
+|---|---|
+| **Vertical** | Same subject, earlier class |
+| **Horizontal** | Another subject, same class |
+| **Diagonal** | Another subject, earlier class |
+
+## Features
+
+**For students**
+- Bridge alert with a connection map, a one-picture concept hub and a notation translation table.
+- Animated lesson player with captions, an on-screen tutor and optional read-aloud.
+- Three practice games (Balloon Pop, Feed the Panda, Treasure Climb). Their difficulty adapts to how the student is doing.
+- A study kit for every chapter: revision notes and flash cards.
+- Concept clusters: one idea taught across three subjects, with a side-by-side view and a CBSE vs ICSE comparison.
+- A "what's actually new" screen, so study time goes where it is needed.
+
+**For teachers**
+- A class dashboard. It shows checks taken, students who are stuck, and why answers went wrong.
+- A recommendation for what to recap before the next class.
+- Per-student progress, automatic notes, and CSV export.
+
+**Platform**
+- CBSE and ICSE syllabi for Classes 1–12, covering Maths, Physics, Chemistry and EVS/Science.
+- Offline-first: the app never waits on the network.
+- Accessibility: text scaling, high-contrast mode, read-aloud with voice choice, sound toggle, and support for the reduced-motion setting.
 
 ## Live demo
 
 **https://claude.ai/artifact/TbSuqbEs1kj1JrK27dDy4K**
 
-Open it and sign in with a demo account (below), or choose **Try as guest**. Nothing needs to be installed.
+Nothing needs to be installed. Sign in with a demo account, or choose **Try as guest**.
 
-The hosted demo runs in Local mode, so it works a little differently from a local run with Supabase and Vercel:
-- **Diagnosis** uses the rule-based causes and the working-pattern library. The Gemini call to `/api/diagnose` is turned off.
-- **Accounts and progress** are saved only in each visitor's own browser.
-- **Offline caching** is off, because the hosting does not allow a service worker.
+| Role | Email | Password |
+|---|---|---|
+| Student | `student@bridgelearn.app` | `demo123` |
+| Teacher | `teacher@bridgelearn.app` (class code `DEMO11`) | `demo123` |
 
-## Run it
+The hosted demo runs in Local mode, so it differs from a full deployment:
+- **Diagnosis** uses rule-based causes and the working-pattern library. The Gemini call is turned off.
+- **Accounts and progress** are saved only in the visitor's own browser.
+- **Offline caching** is off, because the host does not allow a service worker.
 
+## Running locally
+
+Requirements: any static file server. Python is used below.
+
+```bash
+python -m http.server 8080
 ```
-start.bat
-```
-Or run `python -m http.server 8080` in this folder and open http://localhost:8080. Do not open the app from `file://`: speech and the service worker need http.
 
-Demo accounts (password `demo123`):
-- Student: `student@bridgelearn.app`
-- Teacher: `teacher@bridgelearn.app` (class code `DEMO11`)
+Then open http://localhost:8080. On Windows you can run `start.bat` instead.
 
-**Try as guest** skips signup. A guest's attempts are not saved.
+> Serve the app over `http://`. Do not open `index.html` from `file://`, because read-aloud and the service worker need a server.
 
-New teacher accounts need a **teacher key** and an unused class code. Without that, any student could sign up as a teacher and see a class. In Local mode the key is `TEACH-DEMO` (`LOCAL_TEACHER_KEY` in `js/config.js`).
+**Guest mode** skips signup. A guest's attempts are not saved.
 
-## How it fits together
+**Teacher accounts** need a teacher key and an unused class code, so a student cannot sign up as a teacher and see a class. In Local mode the key is `TEACH-DEMO` (`LOCAL_TEACHER_KEY` in `js/config.js`).
 
-| Part | Files |
+## Architecture
+
+Vanilla JavaScript with no build step and no framework.
+
+| Layer | Files |
 |---|---|
 | Page and views | `index.html`, `css/app.css` |
-| UI controller | `js/app.js` |
-| Bridge engine (concept index, BFS for deeper levels, diagnosis order) | `js/engine.js` |
-| Accounts and sync (Supabase, plus an offline local copy) | `js/db.js`, `supabase/schema.sql` |
-| Animated lesson player ("videos") | `js/lesson.js`, `js/art.js`, `js/tutor.js`, `data/lessons.js` |
-| Games (Balloon Pop, Feed the Panda, Treasure Climb) | `js/games.js`, `css/games.css`, `data/questions.js` |
+| UI controller and routing | `js/app.js` |
+| Bridge engine: concept index, bridge search, breadth-first search for deeper prerequisites, diagnosis | `js/engine.js` |
+| Accounts and sync: Supabase plus an offline local store | `js/db.js`, `supabase/schema.sql` |
+| Animated lesson player | `js/lesson.js`, `js/art.js`, `js/tutor.js`, `data/lessons.js` |
+| Practice games | `js/games.js`, `css/games.css`, `data/questions.js` |
 | Content | `data/concepts.js`, `data/journeys.js`, `data/clusters.js`, `data/syllabus/*.js` |
 | AI diagnosis (server only) | `api/diagnose.js` |
-| Offline | `sw.js`, `manifest.json` |
+| Offline support | `sw.js`, `manifest.json` |
 
-Diagnosis order:
-1. The chosen option gives a rule-based cause.
-2. If the student wrote working and the device is online, it calls `/api/diagnose` (Gemini), with an 8 second timeout.
-3. If the AI is unreachable, it matches the working against library patterns.
-4. Otherwise it uses the rule-based cause.
+Every view has a hash route (`#home`, `#chapter/<id>`, `#cluster/<id>`, `#teacher`), so the browser's Back and Forward buttons work everywhere.
 
-The app never waits on the network, and nothing is lost offline: attempts queue locally and sync when the connection returns.
+## Diagnosis pipeline
 
-## Accounts with Supabase (optional)
+AI is used only where it adds something. Questions with a fixed answer are marked by rules.
 
-Without keys, the app runs in **Local mode**: accounts and attempts stay in this browser.
+1. **Rules.** The option the student chose carries a rule-based cause.
+2. **AI.** If the student wrote out their working and the device is online, the app calls `/api/diagnose`. That endpoint uses Gemini Flash, picks a live model at runtime, enforces a strict JSON schema and has a timeout.
+3. **Pattern library.** If the AI is unavailable, the app matches the working against known misconception patterns.
+4. **Fallback.** Otherwise it uses the rule-based cause.
 
-1. Create a free project at supabase.com.
-2. Open the SQL editor and run `supabase/schema.sql`.
-3. Under Authentication → Providers → Email, turn off "Confirm email" for the demo.
+The API key stays on the server and is never sent to the browser. A failed or malformed AI response always falls back to steps 3 and 4.
+
+## Data and privacy
+
+- BridgeLearn stores only the profile (name, board, class, school, class code, avatar) and the attempts made inside the app. It never imports marks or grades.
+- Every write goes to local storage first and then syncs through a queue, so nothing is lost offline.
+- On Supabase, row-level security limits each student to their own rows. Teachers see only students with their class code. A database trigger stops anyone from making themselves a teacher from the browser.
+
+## Configuration
+
+### Supabase accounts (optional)
+
+Without keys, the app runs in **Local mode** and keeps data in the browser.
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Run `supabase/schema.sql` in the SQL editor.
+3. Under **Authentication → Providers → Email**, turn off "Confirm email" for demos.
 4. Paste the project URL and anon key into `js/config.js`.
+5. In the `teacher_keys` table, replace `CHANGE-ME-TEACHER-KEY` with your own key and set `uses_left`. Share the key only with teachers.
 
-5. Change the seeded teacher key: in the `teacher_keys` table, replace `CHANGE-ME-TEACHER-KEY` with your own key and set how many teacher signups it allows (`uses_left`). Give the key only to teachers.
+The anon key is safe in the browser because row-level security limits what it can read and write.
 
-The anon key is safe in the browser because row-level security limits each student to their own rows. Teachers see only students with their class code. A database trigger stops anyone from making themselves a teacher or changing a teacher's class code from the browser. Teacher signup is checked on the server: the key must be valid and the class code unused.
-
-## AI diagnosis (Vercel)
+### AI diagnosis (Vercel)
 
 1. `npm install`
-2. Deploy the folder to Vercel and set `GEMINI_API_KEY` in the project's environment variables (Settings → Environment Variables). Never put the key in the browser code. Get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
-3. `/api/diagnose` uses Gemini 2.0 Flash with a fixed JSON schema `{verdict, misconception, confidence}`. If Gemini fails, times out, or replies with something that doesn't match the schema, the app falls back to the library and rules.
-4. To test locally with the function running, use `vercel dev` (needs `vercel` installed) instead of the plain Python static server, and put `GEMINI_API_KEY=...` in a local `.env` (already gitignored).
+2. Deploy to Vercel and set `GEMINI_API_KEY` under **Settings → Environment Variables**. You can get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+3. To develop locally with the function, run `vercel dev` and put the key in a local `.env` file. That file is already gitignored, so it is never committed.
 
-## Adding the syllabus (CBSE / ICSE, Classes 1–12)
+## Syllabus pipeline
 
-Each chapter is one CSV row:
-
-```
-board,class,subject,strand,chapter,notation,concepts,journey
-CBSE,8,Mathematics,maths,Direct and Inverse Proportions,y = k × x,direct-proportion;inverse-proportion,
-```
-
-- `strand` is one of `maths`, `physics`, `chemistry` or `biology`. Tag each chapter of a combined "Science" or "EVS" subject with the strand it belongs to.
-- `concepts` lists ids from `data/concepts.js`, separated by `;`. Leave it blank to have the script propose tags.
-- `journey` is optional and names an id from `data/journeys.js`.
-
-`syllabus-src/sample.csv` is the current sample data in this format. To add a syllabus:
+Each chapter is one CSV row in `syllabus-src/`:
 
 ```
-node scripts/tag-concepts.js syllabus-src/cbse.csv
-node scripts/build-syllabus.js syllabus-src/cbse.tagged.csv
+board,class,subject,strand,chapter,notation,concepts,journey,area
+CBSE,8,Mathematics,maths,Direct and Inverse Proportions,y = k × x,direct-proportion;inverse-proportion,,
 ```
 
-1. `tag-concepts.js` asks Claude to propose concept tags for untagged rows and marks each one `check`. It needs `ANTHROPIC_API_KEY` or `ant auth login`. Someone must review every row marked `check`.
-2. `build-syllabus.js` rejects unknown concept ids, unknown journeys, classes outside 1–12 and duplicate chapters. Add `--allow-untagged` to keep chapters with no concept; they show "no bridge yet".
+| Column | Rule |
+|---|---|
+| `strand` | One of `maths`, `physics`, `chemistry`, `science` |
+| `concepts` | Concept ids from `data/concepts.js`, separated by `;`. Leave it blank to have tags proposed. |
+| `journey` | Optional: an id from `data/journeys.js` |
+| `area` | Optional: a topic group for EVS/Science chapters |
+
+To build:
+
+```bash
+npm run tag:concepts -- syllabus-src/cbse.csv
+npm run build:syllabus -- syllabus-src/cbse.tagged.csv
+```
+
+- `tag-concepts.js` runs only at build time. It uses Claude to propose concept tags for untagged rows and marks each one `check` for a person to review. It needs `ANTHROPIC_API_KEY`.
+- `build-syllabus.js` rejects unknown concept ids, unknown journeys, classes outside 1–12 and duplicate chapters. Add `--allow-untagged` to keep chapters with no concept tag.
+
+## Roadmap
+
+- **More languages:** Hindi, Kannada, Tamil and other regional languages.
+- **More boards:** state boards and other national curricula.
+- **More subjects:** Biology, plus deeper coverage in Classes 11–12.
+- **School integrations:** class-wide analytics and reports for parents.
+
+---
+
+<sub>Team CodeChads · CMR Institute of Technology</sub>

@@ -86,6 +86,37 @@ const BLLesson = (() => {
     ctx.fillText(str, x, y);
   }
 
+  function fitText(str, x, y, maxW, size, color, align, weight, family, maxLines) {
+    str = String(str);
+    maxLines = maxLines || 2;
+    let s = size;
+    const setFont = () => { ctx.font = `${weight || 700} ${boost(s)}px ${family || SANS}`; };
+    setFont();
+    while (ctx.measureText(str).width > maxW && s > size * 0.72) { s -= 1; setFont(); }
+    let lines = [str];
+    if (ctx.measureText(str).width > maxW) {
+      lines = [];
+      let cur = '';
+      str.split(' ').forEach(w => {
+        const trial = cur ? `${cur} ${w}` : w;
+        if (!cur || ctx.measureText(trial).width <= maxW) cur = trial;
+        else { lines.push(cur); cur = w; }
+      });
+      lines.push(cur);
+      if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        let l = lines[maxLines - 1];
+        while (l.length > 1 && ctx.measureText(`${l}…`).width > maxW) l = l.slice(0, -1);
+        lines[maxLines - 1] = `${l}…`;
+      }
+    }
+    const lh = boost(s) * 1.2;
+    ctx.fillStyle = color || T.ink;
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+  }
+
   function drawBackground() {
     ctx.fillStyle = '#0E0E16';
     ctx.fillRect(0, 0, W, H);
@@ -142,10 +173,70 @@ const BLLesson = (() => {
         ctx.fillStyle = i === 0 ? T.cardHi : T.card;
         rr(e.x, y, colW[0] + colW[1], rowH, 16); ctx.fill();
         ctx.strokeStyle = i === 0 ? T.violet : T.line; ctx.lineWidth = 2; ctx.stroke();
-        text(row[0], e.x + 24, y + rowH / 2, 20, T.sub, 'left', 500);
-        text(row[1], e.x + colW[0] + 20, y + rowH / 2, 28, i === 0 ? T.accent : T.ink, 'left', 700, MONO);
+        fitText(row[0], e.x + 24, y + rowH / 2, colW[0] - 40, 20, T.sub, 'left', 500, SANS, 2);
+        fitText(row[1], e.x + colW[0] + 20, y + rowH / 2, colW[1] - 40, 28, i === 0 ? T.accent : T.ink, 'left', 700, MONO, 2);
         ctx.globalAlpha = 1;
       });
+    },
+    bridge(e, t) {
+      const n = e.sources.length;
+      const cardH = 104, gap = 18;
+      const top = H / 2 - (n * cardH + (n - 1) * gap) / 2 + 24;
+      const sx = 36, sw = 292, chipX = 384, chipW = 192, tx = 632, tw = 292;
+      const midY = H / 2 + 24, chipH = 124;
+      const prog = (delay, ms) => calm() ? 1 : clamp01((t - e.born - delay) / ms);
+      const linesP = prog(n * 450, 600);
+      const chipP = prog(n * 450 + 350, 450);
+      const outP = prog(n * 450 + 800, 600);
+      const tgtP = prog(n * 450 + 1200, 450);
+      text('YOU HAVE MET THIS IDEA BEFORE', W / 2, 40, 18, T.accent, 'center', 700);
+      const pulse = (x1, y1, x2, y2, color) => {
+        if (calm()) return;
+        const f = ((t - e.born) % 2200) / 2200;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, 6, 0, Math.PI * 2); ctx.fill();
+      };
+      e.sources.forEach((s, i) => {
+        const p = prog(i * 450, 450);
+        const y = top + i * (cardH + gap);
+        const ly = y + cardH / 2;
+        if (linesP > 0) {
+          ctx.strokeStyle = s.color; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.moveTo(sx + sw, ly); ctx.lineTo(sx + sw + (chipX - sx - sw) * linesP, ly + (midY - ly) * linesP); ctx.stroke();
+          ctx.globalAlpha = 1;
+          if (linesP >= 1) pulse(sx + sw, ly, chipX, midY, s.color);
+        }
+        if (p <= 0) return;
+        ctx.globalAlpha = p;
+        const dx = (1 - p) * -50;
+        ctx.fillStyle = T.card; rr(sx + dx, y, sw, cardH, 18); ctx.fill();
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+        text(s.tag.toUpperCase(), sx + dx + 18, y + 24, 15, s.color, 'left', 700);
+        fitText(s.title, sx + dx + 18, y + 66, sw - 36, 22, T.ink, 'left', 700, SANS, 2);
+        ctx.globalAlpha = 1;
+      });
+      if (chipP > 0) {
+        ctx.globalAlpha = chipP;
+        ctx.fillStyle = T.accent; rr(chipX, midY - chipH / 2, chipW, chipH, 22); ctx.fill();
+        text('SAME IDEA', chipX + chipW / 2, midY - chipH / 2 + 22, 14, '#0E0E16', 'center', 700);
+        fitText(e.concept.name, chipX + chipW / 2, midY - 10, chipW - 24, 20, '#0E0E16', 'center', 700, SANS, 2);
+        fitText(e.concept.form, chipX + chipW / 2, midY + 32, chipW - 24, 20, '#0E0E16', 'center', 700, MONO, 2);
+        ctx.globalAlpha = 1;
+      }
+      if (outP > 0) {
+        ctx.strokeStyle = e.target.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(chipX + chipW, midY); ctx.lineTo(chipX + chipW + (tx - chipX - chipW) * outP, midY); ctx.stroke();
+        if (outP >= 1) pulse(chipX + chipW, midY, tx, midY, e.target.color);
+      }
+      if (tgtP > 0) {
+        ctx.globalAlpha = tgtP;
+        const th = 150;
+        ctx.fillStyle = T.cardHi; rr(tx, midY - th / 2, tw, th, 20); ctx.fill();
+        ctx.strokeStyle = e.target.color; ctx.lineWidth = 3; ctx.stroke();
+        text(e.target.tag.toUpperCase(), tx + 18, midY - th / 2 + 26, 15, e.target.color, 'left', 700);
+        fitText(e.target.title, tx + 18, midY + 14, tw - 36, 26, T.ink, 'left', 700, SANS, 3);
+        ctx.globalAlpha = 1;
+      }
     },
     graph(e, t) {
       const p = calm() ? 1 : clamp01((t - e.born) / 1200);
@@ -445,6 +536,7 @@ const BLLesson = (() => {
       case 'riseRun': add({ type: 'riseRun', ...action, id: action.id || `rr-${action.graph}` }); return sleep(1000);
       case 'beaker': add({ type: 'beaker', ...action }); return sleep(800 + action.litres * action.perLitre * 350);
       case 'bars': add({ type: 'bars', ...action }); return sleep(action.parts.reduce((a, b) => a + b, 0) * 220 + 400);
+      case 'bridge': add({ type: 'bridge', id: 'bridge', ...action }); return sleep(action.sources.length * 450 + 1800);
       case 'hub': add({ type: 'hub', id: 'hub', ...action }); return sleep(1800);
       case 'eq': {
         const e = add({ type: 'eq', id: 'eq', lines: action.steps.map(s => s.text || s), shown: 0, times: [], y: action.y || 120 });

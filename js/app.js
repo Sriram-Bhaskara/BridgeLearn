@@ -668,20 +668,69 @@ async function submitCheck(ev) {
   speak(j.fix[wrong.verdict].h);
 }
 
+function shuffled(list) {
+  return list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+}
+
+function generatedLesson(row, bridges) {
+  const lead = bridges[0];
+  const cid = (lead && lead.shared[0]) || BLEngine.primaryConcept(row);
+  const concept = BL_CONCEPTS[cid];
+  if (!concept) return [];
+  const sources = bridges.filter(b => b.shared.includes(cid)).slice(0, 3);
+  const mine = strandInfo(row.strand);
+  const tagOf = r => `Class ${r.cls} · ${strandInfo(r.strand).name}`;
+  const out = [];
+
+  if (sources.length) {
+    const first = sources[0].row;
+    out.push({
+      do: 'bridge',
+      concept: { name: concept.name, form: concept.form },
+      sources: sources.map(b => ({ tag: tagOf(b.row), title: b.row.chapter, color: strandInfo(b.row.strand).color })),
+      target: { tag: `Now · ${tagOf(row)}`, title: row.chapter, color: mine.color }
+    });
+    out.push({ do: 'say', text: `${concept.name} is not new to you. You used it in Class ${first.cls} ${strandInfo(first.strand).name}, in ${first.chapter}.` });
+  } else {
+    out.push({ do: 'say', text: `The key idea here is ${concept.name}. ${concept.idea}` });
+  }
+
+  out.push({ do: 'clear' });
+  const steps = [concept.idea, `The shape to remember: ${concept.form}`];
+  if (sources.length) steps.push(`In ${row.chapter} it comes back with new names. The shape stays the same.`);
+  out.push({ do: 'eq', steps });
+
+  if (sources.length) {
+    const right = sources[0].row;
+    const mineConcepts = new Set(row.concepts || []);
+    const pool = BLEngine.chapters(App.board, null, null).filter(r =>
+      r.id !== right.id && r.id !== row.id && r.cls <= row.cls && !(r.concepts || []).some(c => mineConcepts.has(c)));
+    const decoys = shuffled(pool).slice(0, 2).map(r => r.chapter);
+    if (decoys.length === 2) {
+      out.push({ do: 'clear' });
+      out.push({ do: 'ask', q: `Which earlier chapter uses ${concept.name.toLowerCase()}?`, options: shuffled([right.chapter, ...decoys]), correct: right.chapter });
+    }
+  }
+
+  const bank = BL_BANKS[concept.bank];
+  if (bank) {
+    [bank.easy, bank.medium].forEach(level => {
+      if (!level || !level.length) return;
+      const item = level[Math.floor(Math.random() * level.length)];
+      out.push({ do: 'ask', q: item.q, options: shuffled(item.o), correct: item.a });
+    });
+  }
+  return out;
+}
+
 function buildRefresh(row, journey, cause) {
   const lesson = BLEngine.lessonFor(row, journey);
   const concept = BL_CONCEPTS[BLEngine.primaryConcept(row)] || { name: row.chapter, idea: '' };
   const fix = journey && cause ? journey.fix[cause] : null;
   const actions = [{ do: 'title', text: lesson ? lesson.title : concept.name, sub: fix ? fix.h : `Refresher for ${row.chapter}` }];
-  actions.push({ do: 'say', text: fix ? fix.h : `Let’s refresh ${concept.name}. ${concept.idea}` });
+  if (lesson || fix) actions.push({ do: 'say', text: fix ? fix.h : `Let’s refresh ${concept.name}. ${concept.idea}` });
   if (lesson) actions.push(...lesson.visual);
-  else {
-    const rows = BLEngine.translationRows(row, App.bridges, journey).slice(0, 3);
-    if (rows.length) {
-      actions.push({ do: 'table', x: 120, y: 150, rows: rows.map(r => [r.label, r.to]) });
-      actions.push({ do: 'say', text: `${rows[0].from} becomes ${rows[0].to}. Same idea, new names.` });
-    }
-  }
+  else actions.push(...generatedLesson(row, App.bridges || []));
   if (fix) {
     actions.push({ do: 'clear' });
     actions.push({ do: 'eq', steps: fix.steps.map(s => s.replace('{source}', sourceName())) });

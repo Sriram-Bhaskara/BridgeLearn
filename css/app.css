@@ -630,3 +630,16 @@ body.high-contrast .cover-hero { -webkit-text-fill-color: #FFFFFF; background: n
   .cover-curve path { transition: none; stroke-dashoffset: 0; }
   .chapter-card.tilt { transform: none; }
 }
+
+
+.solve{border:1px solid var(--border,#2a2e3d);border-radius:14px;padding:16px;margin:14px 0;display:grid;gap:8px}
+.solve h4{margin:0}
+.solve-q{margin:0;font-weight:600}
+.solve-a{margin:0}
+.solve-link{margin:0;border-left:5px solid var(--c);padding:6px 12px;display:grid;gap:2px;background:rgba(255,255,255,.04);border-radius:0 8px 8px 0}
+.solve-link span{opacity:.8;font-size:.92rem}
+.solve-h{margin:6px 0 0;font-weight:700;font-size:.9rem;text-transform:uppercase;letter-spacing:.05em;opacity:.8}
+.solve ol{margin:0;padding-left:22px;display:grid;gap:4px}
+.solve-alt{margin:0}
+
+.solve-link .sl-t{opacity:1;font-size:1rem}

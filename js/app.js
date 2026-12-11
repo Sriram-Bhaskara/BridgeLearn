@@ -420,6 +420,66 @@ function changeClass(v) {
   renderHome();
 }
 
+const TYPE_NAME = { vertical: 'Vertical', horizontal: 'Horizontal', diagonal: 'Diagonal' };
+
+function relatedAdv(row, bridges, bankKey) {
+  const keys = [];
+  [...(row.concepts || []), ...(bridges || []).flatMap(b => b.shared)].forEach(c => {
+    const k = (BL_CONCEPTS[c] || {}).bank;
+    if (k && k !== bankKey && !keys.includes(k) && (window.BL_ADV || {})[k]) keys.push(k);
+  });
+  return shuffled(keys.flatMap(k => window.BL_ADV[k]));
+}
+
+function levelPool(bankKey, bank, cls, row, bridges) {
+  const adv = shuffled((window.BL_ADV || {})[bankKey] || []);
+  const more = cls >= 9 && row ? relatedAdv(row, bridges, bankKey) : [];
+  const e = shuffled(bank.easy || []), m = shuffled(bank.medium || []), h = shuffled(bank.hard || []);
+  if (cls >= 11) return [...adv, ...more, ...h, ...m];
+  if (cls >= 9) return [...m, ...h, ...adv, ...more, ...e];
+  return [...e, ...m, ...h];
+}
+
+function buildQ(item, retry) {
+  return {
+    t: item.q,
+    o: shuffled([[item.a, 'ok'], ...item.o.filter(x => x !== item.a).slice(0, 2).map((x, i) => [x, i ? 'idea' : 'maths'])]).concat([[retry ? 'Still not sure' : "I don't remember this", 'gone']]),
+    sol: item.sol || null,
+    link: item.link || null,
+    alt: item.alt || null
+  };
+}
+
+function upgradeJourney(j, row) {
+  const bank = (window.BL_BANKS || {})[j.bank];
+  if (!bank || !(window.BL_ADV || {})[j.bank]) return j;
+  const pool = levelPool(j.bank, bank, row.cls, row, App.bridges);
+  if (pool.length < 5) return j;
+  const fix = { ...j.fix, maths: { ...j.fix.maths, why: 'Your idea is right. A step in the working slipped. Compare your working with the worked solution below.' } };
+  return { ...j, fix, q: buildQ(pool[0]), q2: buildQ(pool[1]), q3: buildQ(pool[2]), r: buildQ(pool[3], true), r2: buildQ(pool[4], true) };
+}
+
+function solQ(d) {
+  if (d && d.qObj && d.qObj.sol) return d.qObj;
+  const f = App.firstDiag;
+  return f && f.qObj && f.qObj.sol ? f.qObj : null;
+}
+
+function solutionBlock(q) {
+  if (!q || !q.sol) return '';
+  const l = q.link;
+  const right = (q.o.find(o => o[1] === 'ok') || [''])[0];
+  return `<div class="solve">
+    <h4>How to solve it</h4>
+    <p class="solve-q">${esc(q.t)}</p>
+    <p class="solve-a">Answer: <b>${esc(right)}</b></p>
+    ${l ? `<p class="solve-link" style="--c:${TYPE_COLOR[l.type] || '#888'}"><span class="sl-t"><b>${esc(TYPE_NAME[l.type] || '')} bridge</b> · ${esc(l.from)}</span><span>${esc(l.text)}</span></p>` : ''}
+    <p class="solve-h">Using the bridge</p>
+    <ol>${q.sol.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${q.alt ? `<p class="solve-h">Or without it</p><p class="solve-alt">${esc(q.alt)}</p>` : ''}
+  </div>`;
+}
+
 function synthJourney(row, bridges) {
   if (!bridges.length) return null;
   const order = [...bridges.flatMap(b => b.shared), ...(row.concepts || [])];
@@ -428,12 +488,9 @@ function synthJourney(row, bridges) {
   const concept = BL_CONCEPTS[cid], bank = BL_BANKS[concept.bank];
   const src = bridges.find(b => b.shared.includes(cid)) || bridges[0];
   const place = `Class ${src.row.cls} ${strandInfo(src.row.strand).name}, “${src.row.chapter}”`;
-  const pool = [...shuffled(bank.easy || []), ...shuffled(bank.medium || []), ...shuffled(bank.hard || [])];
+  const pool = levelPool(concept.bank, bank, row.cls, row, bridges);
   if (pool.length < 5) return null;
-  const build = (item, retry) => ({
-    t: item.q,
-    o: shuffled([[item.a, 'ok'], ...item.o.filter(x => x !== item.a).slice(0, 2).map((x, i) => [x, i ? 'idea' : 'maths'])]).concat([[retry ? 'Still not sure' : "I don't remember this", 'gone']])
-  });
+  const build = buildQ;
   const rows = BLEngine.translationRows(row, bridges, null);
   const a1 = asOf(cid, src.row.strand), a2 = asOf(cid, row.strand);
   return {
@@ -459,7 +516,8 @@ function synthJourney(row, bridges) {
 function setChapter(row) {
   App.row = row;
   App.bridges = BLEngine.findBridges(App.board, row, 10);
-  App.journey = BLEngine.journeyFor(row) || synthJourney(row, App.bridges);
+  const hand = BLEngine.journeyFor(row);
+  App.journey = hand ? (row.cls >= 11 ? upgradeJourney(hand, row) : hand) : synthJourney(row, App.bridges);
   App.state = 'alert';
   App.stage = 'q';
   App.diag = null;
@@ -679,13 +737,16 @@ function kitData() {
   });
   if (bank) {
     const c = BL_CONCEPTS[mainCid] || {};
-    [...(bank.easy || []).slice(0, 3), ...(bank.medium || []).slice(0, 3)].forEach(q => {
+    const bkey = (j && j.bank) || c.bank;
+    const advCards = row.cls >= 9 ? ((window.BL_ADV || {})[bkey] || []) : [];
+    advCards.forEach(q => cards.push({ front: q.q, back: `Answer: ${q.a}`, points: [q.link ? `${TYPE_NAME[q.link.type]} bridge · ${q.link.from}: ${q.link.text}` : '', ...(q.sol || []).map((x, i) => `Step ${i + 1}: ${x}`), q.alt || ''].filter(Boolean) }));
+    [...(bank.easy || []).slice(0, row.cls >= 9 ? 1 : 3), ...(bank.medium || []).slice(0, row.cls >= 9 ? 1 : 3)].forEach(q => {
       const wrong = q.o.filter(x => x !== q.a);
       cards.push({ front: q.q, back: `Answer: ${q.a}`, points: [c.name ? `Idea used: ${c.name} (${c.form})` : 'Use the formula for this idea.', wrong.length ? `Common wrong answers: ${wrong.join(', ')}` : '', 'Check the units, and which quantity you are solving for.'].filter(Boolean) });
     });
   }
   if (!cards.length) cards.push({ front: `What is the main idea of ${row.chapter}?`, back: 'Write it in one line from your textbook.', points: ['Then check it with your teacher.', 'Try to give one example.'] });
-  return { notes, cards: cards.slice(0, 14), hasBank: !!bank };
+  return { notes, cards: cards.slice(0, 16), hasBank: !!bank };
 }
 
 function setKit(t) { App.kitTab = t; renderBridge(); }
@@ -764,6 +825,7 @@ function renderBridge() {
       <h3>${esc(fix.h)}</h3>
       <p class="lead">${esc(why)}</p>
       <p class="badges"><span class="badge">${esc(CAUSE_LABEL[d.verdict])}</span><span class="badge soft">${esc(SOURCE_LABEL[d.source] || d.source)}</span></p>
+      ${solutionBlock(d.qObj)}
       <div class="actions"><button class="btn btn-blue" type="button" onclick="playRefresh('${d.verdict}')">▶ Watch the quick refresher</button>
       <button class="btn" type="button" onclick="openPractice()">Skip to practice</button></div></div>`;
   } else if (st === 'retrymiss') {
@@ -781,6 +843,7 @@ function renderBridge() {
     html += `<div class="panel hint-card">
       <p class="eyebrow">Flash-card hints</p>
       <h3>Flip each card, then try one last question</h3>
+      ${solQ(d) ? `<details class="explain-more"><summary>See the worked solution to a question you missed</summary>${solutionBlock(solQ(d))}</details>` : ''}
       ${deckHTML(cards)}
       <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one last question &rarr;</button>
       <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">&#9654; Watch the refresher again</button></div></div>`;
@@ -791,7 +854,7 @@ function renderBridge() {
     html += `<div class="panel explain-card">
       <p class="eyebrow">Full explanation</p>
       <h3>Here it is, step by step</h3>
-      ${d.qText ? `<div class="explain-note"><h4>The question that slipped</h4><p>${esc(d.qText)}</p><p><b>Answer: ${esc(d.right)}</b></p></div>` : ''}
+      ${solQ(d) ? solutionBlock(solQ(d)) : d.qText ? `<div class="explain-note"><h4>The question that slipped</h4><p>${esc(d.qText)}</p><p><b>Answer: ${esc(d.right)}</b></p></div>` : ''}
       <div class="explain-note"><h4>${esc(fix.h)}</h4><p>${esc(fix.why.replace('{source}', sourceName()))}</p>
       <ol>${fix.steps.map(s => `<li>${esc(s.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
       <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
@@ -974,6 +1037,7 @@ async function submitCheck(ev) {
     const w = kind !== 'ok' && wEl ? wEl.value : '';
     const d = await BLEngine.diagnose({ journey: j, journeyId: App.row.journey, stage: key, optionIndex: idx, working: w, chapterTitle: App.row.chapter });
     BLDB.recordAttempt(currentUserProfile, { journeyId: App.row.journey, chapterId: App.row.id, stage: key, answer: d.answer, working: w, cause: d.verdict, source: d.source, correct: d.verdict === 'ok' });
+    d.qObj = j[key];
     d.qText = j[key].t;
     d.right = (j[key].o.find(o => o[1] === 'ok') || [''])[0];
     results.push(d);
@@ -1101,7 +1165,7 @@ function generatedLesson(row, bridges) {
   out.push({ do: 'say', text: callout.say });
   if (bank) {
     const used = new Set(warm ? [warm.q] : []);
-    const pool = [...shuffled(bank.medium || []), ...shuffled(bank.hard || []), ...shuffled(bank.easy || [])].filter(q => !used.has(q.q));
+    const pool = (row.cls >= 9 ? levelPool(concept.bank, bank, row.cls, row, App.bridges) : [...shuffled(bank.medium || []), ...shuffled(bank.hard || []), ...shuffled(bank.easy || [])]).filter(q => !used.has(q.q));
     pool.slice(0, (bank.hard || []).length ? 3 : 2).forEach(item => out.push({ do: 'ask', q: item.q, options: shuffled(item.o), correct: item.a }));
   }
   return out;

@@ -26,6 +26,7 @@ const PRECACHE = [
   'data/concepts.js',
   'data/journeys.js',
   'data/questions.js',
+  'data/advanced.js',
   'data/clusters.js',
   'data/lessons.js',
   'data/syllabus/cbse.js',

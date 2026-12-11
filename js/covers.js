@@ -32,6 +32,8 @@ const BLCovers = (() => {
   const usable = (f, max) => f && f.length <= max && !words.test(f);
 
   function formulas(row, rnd) {
+    const curated = (window.BL_COVER_FORMULAS || {})[`${row.strand}|${row.chapter}`];
+    if (curated && curated.length) return curated.slice(0, 3);
     const as = window.BL_CONCEPT_AS || {};
     const cons = window.BL_CONCEPTS || {};
     const specific = [];
@@ -72,7 +74,7 @@ const BLCovers = (() => {
       <span class="cover-art" aria-hidden="true">
         <svg class="cover-curve" viewBox="0 0 200 60" preserveAspectRatio="none"><path d="${path}" pathLength="1"/></svg>
         ${floats}
-        <span class="cover-hero${hero && hero.length > 13 ? ' long' : ''}">${escHtml(hero || row.chapter)}</span>
+        <span class="cover-hero${hero && hero.length > 17 ? ' xlong' : hero && hero.length > 13 ? ' long' : ''}">${escHtml(hero || row.chapter)}</span>
       </span>
       ${labelHtml || ''}
     </span>`;

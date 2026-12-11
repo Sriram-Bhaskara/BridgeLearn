@@ -606,8 +606,8 @@ body.high-contrast .popover { background: #000; border-color: #fff; }
   translate: calc(var(--px, 0) * var(--depth, 12px)) calc(var(--py, 0) * var(--depth, 12px));
   transition: opacity 300ms, translate 200ms ease-out;
 }
-.cf-a { right: 7%; bottom: 16%; }
-.cf-b { left: 8%; bottom: 16%; }
+.cf-a { right: 7%; bottom: 9%; }
+.cf-b { left: 8%; bottom: 9%; }
 .chapter-card:hover .cover-f, .chapter-card:focus-visible .cover-f { opacity: 0.85; }
 @keyframes coverDrift { from { transform: translate(0, 0) rotate(-3deg); } to { transform: translate(var(--dx, 6px), var(--dy, -6px)) rotate(3deg); } }
 .cover-hero {
@@ -624,6 +624,8 @@ body.high-contrast .popover { background: #000; border-color: #fff; }
 .chapter-card .ch-title { text-rendering: geometricPrecision; }
 .cover-hero { word-spacing: -0.3em; }
 .cover-hero.long { font-size: clamp(0.95rem, 1.25vw, 1.15rem); }
+.cover-hero.xlong { font-size: clamp(0.85rem, 1.05vw, 1rem); }
+.cover-f { font-size: 0.7rem; }
 body.high-contrast .cover-hero { -webkit-text-fill-color: #FFFFFF; background: none; }
 @media (prefers-reduced-motion: reduce) {
   .cover-f, .chapter-card:hover .cover-hero { animation: none; }

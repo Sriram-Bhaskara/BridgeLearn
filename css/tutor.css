@@ -1,0 +1,64 @@
+.lesson-tutor {
+  position: absolute;
+  left: 2%;
+  bottom: 8%;
+  width: clamp(90px, 14vw, 140px);
+  height: clamp(100px, 15vw, 150px);
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 24px rgba(123, 92, 255, 0.35));
+  transform-origin: 50% 90%;
+  animation: tutorIdle 3.5s ease-in-out infinite;
+}
+.lesson-tutor svg { width: 100%; height: 100%; display: block; }
+.lesson-tutor.tutor-point { animation: tutorPoint 0.9s var(--ease-out-back); }
+.lesson-tutor.tutor-nod { animation: tutorNod 0.8s ease-in-out; }
+.lesson-tutor.tutor-cheer { animation: tutorCheer 1.1s ease-in-out; }
+.lesson-tutor.tutor-puzzled { animation: tutorPuzzled 0.9s ease-in-out; }
+.lesson-tutor .tutor-eye-l, .lesson-tutor .tutor-eye-r {
+  transform-origin: center; transform-box: fill-box;
+  animation: tutorBlink 4.8s ease-in-out infinite;
+}
+.lesson-tutor .tutor-eye-r { animation-delay: 0.12s; }
+.lesson-tutor .tutor-mouth {
+  transform-origin: 50% 50%; transform-box: fill-box;
+  animation: tutorTalk 420ms ease-in-out infinite;
+  animation-play-state: paused;
+}
+.lesson-tutor.tutor-speaking .tutor-mouth { animation-play-state: running; }
+.lesson-tutor .tutor-arm {
+  transform-origin: 46% 60%; transform-box: fill-box;
+  transition: transform 0.4s var(--ease-out-back);
+}
+.lesson-tutor.tutor-point .tutor-arm { transform: translate(-6px, -6px) scale(1.25); }
+@keyframes tutorIdle {
+  50% { transform: translateY(-5px) rotate(-1deg); }
+}
+@keyframes tutorBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes tutorTalk {
+  0%, 100% { transform: scaleY(0.6); }
+  50% { transform: scaleY(1.3); }
+}
+@keyframes tutorPoint {
+  30% { transform: translateY(-10px) rotate(-3deg) scale(1.03); }
+  60% { transform: translateY(-4px) rotate(2deg) scale(1.02); }
+}
+@keyframes tutorNod {
+  25% { transform: translateY(-6px) rotate(-5deg); }
+  55% { transform: translateY(-2px) rotate(4deg); }
+}
+@keyframes tutorCheer {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-18px) scale(1.08) rotate(-4deg); }
+  50% { transform: translateY(-4px) scale(1.04) rotate(3deg); }
+  70% { transform: translateY(-22px) scale(1.1) rotate(-2deg); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes tutorPuzzled {
+  20% { transform: translateY(-2px) rotate(-6deg) scale(0.98); }
+  55% { transform: translateY(0) rotate(6deg) scale(0.99); }
+  85% { transform: translateY(-1px) rotate(-3deg); }
+}

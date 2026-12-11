@@ -1,0 +1,49 @@
+.btn,
+.a11y-btn,
+.subject-btn,
+.opt-btn,
+.climb-option,
+.game-pick,
+.treat-card {
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.78rem 1.4rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  font-weight: 600;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  background: transparent;
+}
+.btn:hover { transform: translateY(-2px); border-color: var(--text); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-blue,
+.btn-green {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn-blue:hover,
+.btn-green:hover { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(212, 255, 63, 0.18), 0 10px 30px rgba(212, 255, 63, 0.22); }
+.btn-purple { background: var(--violet); border-color: var(--violet); color: #0A0A0F; }
+.btn-purple:hover { border-color: var(--violet); box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.2), 0 10px 30px rgba(167, 139, 250, 0.25); }
+.btn-coral { background: var(--pink); border-color: var(--pink); color: #0A0A0F; }
+.btn-teal { background: var(--cyan); border-color: var(--cyan); color: #0A0A0F; }
+.btn-speak { background: transparent; border-color: var(--border-strong); color: var(--text); padding: 0.5rem 0.95rem; }
+.btn-speak:hover { border-color: var(--accent); color: var(--accent); box-shadow: none; }

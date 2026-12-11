@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BridgeLearn: Remember? You already know this.</title>
+  <meta name="description" content="BridgeLearn connects what students learned in earlier subjects and years to what they are learning now.">
+  <meta name="theme-color" content="#0A0A0F">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/buttons.css">
+  <link rel="stylesheet" href="css/tutor.css">
+  <link rel="stylesheet" href="css/games.css">
+  <link rel="stylesheet" href="css/games-theme.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" type="button" onclick="goHome()" aria-label="BridgeLearn home"><img src="assets/icon.svg" alt=""><b>bridge<span>learn</span></b></button>
+    <div class="topbar-right">
+      <span id="sync-pill" class="sync-pill on" role="status">● Local mode</span>
+      <span id="user-pill" class="user-pill hidden"></span>
+      <button class="a11y-btn" id="btn-access" type="button" onclick="toggleAccess()" aria-expanded="false" aria-controls="access-panel">Settings</button>
+      <button class="a11y-btn hidden" id="btn-logout" type="button" onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <div id="access-panel" class="access-panel hidden" role="region" aria-label="Accessibility settings">
+    <div class="acc-group">
+      <span class="acc-label">Text</span>
+      <button class="a11y-btn" type="button" onclick="accessAction('scale', 0.9)">A−</button>
+      <button class="a11y-btn" type="button" onclick="accessAction('scale', 1)">A</button>
+      <button class="a11y-btn" type="button" onclick="accessAction('scale', 1.18)">A+</button>
+    </div>
+    <div class="acc-group">
+      <button class="a11y-btn" id="acc-voice" type="button" aria-pressed="false" onclick="accessAction('voice-toggle')">Read aloud</button>
+      <button class="a11y-btn" id="acc-audio" type="button" aria-pressed="true" onclick="accessAction('audio')">Sound effects</button>
+      <button class="a11y-btn" type="button" onclick="accessAction('voice')">Change voice</button>
+    </div>
+    <div class="acc-group">
+      <button class="a11y-btn" id="acc-contrast" type="button" aria-pressed="false" onclick="accessAction('contrast')">High contrast</button>
+    </div>
+  </div>
+
+  <main class="container">
+    <section id="view-welcome" class="view">
+      <div class="hero">
+        <p class="eyebrow">CBSE + ICSE · Class 1–12 · Maths, Physics, Chemistry, Biology</p>
+        <h1>You already <span class="hl">know this.</span></h1>
+        <p class="lead">Every new chapter is built on something you’ve already learned. BridgeLearn finds it, reminds you, and gets you straight to the part that’s actually new.</p>
+        <div class="actions">
+          <button class="btn btn-blue" type="button" onclick="openAuth('signup')">Get started →</button>
+          <button class="btn" type="button" onclick="openAuth('login')">Log in</button>
+          <button class="a11y-btn" type="button" onclick="startGuest()">Just looking? Try as guest</button>
+        </div>
+        <div class="hero-lines" aria-hidden="true">
+          <span style="--c:#8FA8FF">maths · y = k × x</span>
+          <span style="--c:#FF9A3D">physics · F = m × a</span>
+          <span style="--c:#FF5FD2">chemistry · n = M × V</span>
+          <span style="--c:#3DDC97">biology · 3 : 1</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-auth" class="view hidden">
+      <form class="auth-card panel" onsubmit="submitAuth(event)" novalidate>
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="auth-tab-signup" class="tab active" onclick="openAuth('signup')">Sign up</button>
+          <button type="button" id="auth-tab-login" class="tab" onclick="openAuth('login')">Log in</button>
+        </div>
+        <h2 id="auth-title" tabindex="-1">Create your account</h2>
+        <div class="signup-only role-row">
+          <button type="button" id="auth-role-student" class="role-btn active" onclick="setAuthRole('student')">I’m a student</button>
+          <button type="button" id="auth-role-teacher" class="role-btn" onclick="setAuthRole('teacher')">I’m a teacher</button>
+        </div>
+        <label class="signup-only">Name<input id="auth-name" autocomplete="name"></label>
+        <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
+        <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <div class="signup-only grid2">
+          <label>Board<select id="auth-board"></select></label>
+          <label class="student-only">Class<select id="auth-class"></select></label>
+        </div>
+        <label class="signup-only">School<input id="auth-school" autocomplete="organization"></label>
+        <label class="signup-only"><span id="auth-code-label">Class code <span class="muted">(ask your teacher, optional)</span></span><input id="auth-code" autocomplete="off"></label>
+        <label class="signup-only teacher-only hidden">Teacher key <span class="muted">(from your school admin)</span><input id="auth-teacher-key" autocomplete="off"></label>
+        <div class="signup-only"><span class="label">Avatar</span><div id="auth-avatars" class="avatar-grid"></div></div>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button class="btn btn-blue wide" id="auth-submit" type="submit">Create account</button>
+        <p class="muted small">Demo accounts (password <b>demo123</b>): student@bridgelearn.app · teacher@bridgelearn.app</p>
+        <p class="muted small">We store your name, board, class, school and what you do in BridgeLearn. We never import marks from school.</p>
+      </form>
+    </section>
+
+    <section id="view-home" class="view hidden">
+      <div class="home-head">
+        <h2 id="home-greeting" tabindex="-1">Pick a chapter</h2>
+        <div class="pickers">
+          <label>Board <select id="home-board" onchange="changeBoard(this.value)"></select></label>
+          <label>Class <select id="home-class" onchange="changeClass(this.value)"></select></label>
+        </div>
+      </div>
+      <div id="home-guest"></div>
+      <div id="home-stats" class="home-stats"></div>
+      <div id="home-tabs" class="strand-tabs" role="tablist"></div>
+      <div id="home-chapters" class="chapter-grid"></div>
+      <h3 class="section-title" id="home-clusters-title">Concept clusters <span class="muted">· one idea, three subjects</span></h3>
+      <div id="home-clusters" class="cluster-grid"></div>
+    </section>
+
+    <section id="view-bridge" class="view hidden">
+      <div id="bridge-head" class="bridge-head"></div>
+      <div id="bridge-body"></div>
+    </section>
+
+    <section id="view-lesson" class="view hidden">
+      <div class="lesson-top">
+        <button class="a11y-btn" id="lesson-back" type="button">← Back</button>
+        <h2 id="lesson-title" tabindex="-1">Lesson</h2>
+      </div>
+      <div id="lesson-wrap" class="lesson-wrap">
+      <div id="lesson-stage" class="lesson-stage">
+        <canvas id="lesson-canvas" aria-label="Animated lesson"></canvas>
+        <div id="lesson-tutor" class="lesson-tutor" aria-hidden="true"></div>
+        <div id="lesson-ask" class="lesson-ask hidden" role="dialog" aria-label="Question"></div>
+      </div>
+      <div class="lesson-progress"><span id="lesson-progress-fill"></span></div>
+      <p id="lesson-caption" class="lesson-caption" aria-live="polite"></p>
+      <div class="lesson-controls">
+        <button class="a11y-btn" id="lesson-btn-pause" type="button" onclick="BLLesson.togglePause()">⏸ Pause</button>
+        <button class="a11y-btn" type="button" onclick="BLLesson.replay()">↻ Replay</button>
+        <button class="a11y-btn" type="button" onclick="BLLesson.skip()">⏭ Skip</button>
+        <button class="a11y-btn" id="lesson-voice" type="button" aria-pressed="false" onclick="accessAction('voice-toggle')">🔈 Read aloud</button>
+        <button class="a11y-btn" id="lesson-full" type="button" onclick="toggleLessonFullscreen()">⛶ Full screen</button>
+      </div>
+      </div>
+    </section>
+
+    <section id="view-game" class="view hidden">
+      <div id="game-root"></div>
+    </section>
+
+    <section id="view-cluster" class="view hidden">
+      <div class="bridge-head"><button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button><div><span class="chip">Concept cluster</span><h2>One lesson, three syllabi</h2></div></div>
+      <div id="cluster-body"></div>
+    </section>
+
+    <section id="view-teacher" class="view hidden">
+      <div class="home-head">
+        <h2 tabindex="-1">Your class</h2>
+        <form class="pickers" onsubmit="event.preventDefault(); openTeacher(document.getElementById('teacher-code').value)">
+          <label>Class code <input id="teacher-code" autocomplete="off"></label>
+          <button class="btn" type="submit">Load</button>
+        </form>
+      </div>
+      <div id="teacher-body"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="data/concepts.js"></script>
+  <script src="data/syllabus/cbse.js"></script>
+  <script src="data/syllabus/icse.js"></script>
+  <script src="data/journeys.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="data/clusters.js"></script>
+  <script src="data/lessons.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/tutor.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/lesson.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

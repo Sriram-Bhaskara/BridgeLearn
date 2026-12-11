@@ -1,7 +1,7 @@
 const BLKinetic = (() => {
   const WORDS = {
     physics: { word: 'Physics', fill: '#C2603A', core: '#C14A22', bloom: '#7A2410', shift: '#E8794A', angle: 28, path: 'slide' },
-    chemistry: { word: 'Chemistry', core: '#FFB800', bloom: '#FF8A00', shift: '#FF3D5A', angle: -28, path: 'fall' },
+    chemistry: { word: 'Chemistry', fill: '#FF4F7B', core: '#FF2E63', bloom: '#C2124A', shift: '#FF8FB1', angle: -28, path: 'fall' },
     maths: { word: 'Mathematics', core: '#2962FF', bloom: '#00B0FF', shift: '#B388FF', angle: 24, path: 'sweep' },
     science: { word: 'Science', core: '#2BFF88', bloom: '#00E676', shift: '#00E5FF', angle: 28, path: 'rise' }
   };

@@ -381,6 +381,22 @@ fieldset.mixed legend { font-weight: 600; padding: 0 0.4rem; }
 .lesson-wrap:fullscreen .lesson-controls { width: min(100%, calc((100vh - 9rem) * 16 / 9)); margin-left: auto; margin-right: auto; }
 .lesson-wrap:fullscreen .lesson-caption { min-height: 0; font-size: 1rem; padding: 0.5rem 0.8rem; }
 
+.flash-deck { display: grid; gap: 0.75rem; margin: 1rem 0; }
+.flash-card { cursor: pointer; perspective: 600px; min-height: 5rem; }
+.flash-front, .flash-back { padding: 1rem 1.2rem; border-radius: var(--radius-md); border: 1px solid var(--border); backface-visibility: hidden; transition: transform 0.4s ease; }
+.flash-front { background: var(--card-2); display: flex; align-items: center; gap: 0.8rem; }
+.flash-back { background: rgba(61, 220, 151, 0.08); border-color: rgba(61, 220, 151, 0.25); color: var(--mint); position: absolute; inset: 0; transform: rotateX(180deg); display: flex; align-items: center; padding: 1rem 1.2rem; font-weight: 600; font-family: var(--mono); font-size: 0.95rem; }
+.flash-card { position: relative; }
+.flash-card .flash-front { transform: rotateX(0deg); }
+.flash-card.flipped .flash-front { transform: rotateX(180deg); }
+.flash-card.flipped .flash-back { transform: rotateX(0deg); }
+.flash-num { font-family: var(--mono); font-size: 0.8rem; color: var(--accent-ink); background: var(--accent); border-radius: 8px; padding: 0.15rem 0.45rem; flex-shrink: 0; }
+
+.explain-card .explain-note { background: var(--card-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.1rem 1.2rem; margin-bottom: 0.75rem; }
+.explain-card .explain-note h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin: 0 0 0.5rem; font-family: var(--mono); }
+.explain-card .explain-note p { color: var(--sub); line-height: 1.6; }
+.explain-card .xlate { margin-top: 0.75rem; }
+
 @media (max-width: 720px) {
   .container { padding: 1.1rem 1rem 3rem; }
   .topbar { padding: 0.55rem 0.9rem; gap: 0.5rem; flex-wrap: nowrap; }
@@ -416,3 +432,21 @@ fieldset.mixed legend { font-weight: 600; padding: 0 0.4rem; }
   .lesson-caption { font-size: 1.05rem; }
   .lesson-controls .a11y-btn { padding: 0.45rem 0.75rem; font-size: 0.82rem; }
 }
+
+.flash-deck { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+.flash-card { flex: 1 1 calc(50% - 0.75rem); min-width: 140px; min-height: 100px; perspective: 600px; cursor: pointer; border-radius: 12px; }
+.flash-card .flash-front, .flash-card .flash-back { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 12px; padding: 1rem; display: flex; align-items: center; justify-content: center; text-align: center; font-size: calc(0.92rem * var(--text-scale)); transition: transform 0.5s; }
+.flash-card .flash-front { background: var(--card-2); border: 1px solid var(--border-strong); transform: rotateX(0deg); }
+.flash-card .flash-back { background: var(--alt); border: 1px solid var(--accent); color: var(--accent); transform: rotateX(180deg); }
+.flash-card.flipped .flash-front { transform: rotateX(-180deg); }
+.flash-card.flipped .flash-back { transform: rotateX(0deg); }
+.flash-card { position: relative; }
+.flash-num { position: absolute; top: 0.4rem; left: 0.6rem; font-size: 0.7rem; color: var(--text-muted); }
+.hint-card h3 { color: var(--orange); }
+
+.explain-card .explain-note { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.2rem; margin: 0.75rem 0; }
+.explain-card .explain-note h4 { color: var(--accent); margin: 0 0 0.5rem; font-size: calc(1rem * var(--text-scale)); }
+.explain-card .explain-note p { margin: 0 0 0.5rem; color: var(--text-muted); }
+.explain-card .explain-note ol { margin: 0.5rem 0 0; padding-left: 1.4em; }
+.explain-card .explain-note ol li { margin-bottom: 0.3rem; }
+.explain-card .trans-table { margin-top: 0.75rem; }

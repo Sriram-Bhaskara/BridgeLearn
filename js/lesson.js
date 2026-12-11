@@ -332,7 +332,7 @@ const BLLesson = (() => {
     const id = runId;
     setCaption(str);
     const words = String(str).split(/\s+/).length;
-    const est = (words * 380) / (speechRate || 1) + 600;
+    const est = (words * 420) / (speechRate || 1) + 800;
     return new Promise((resolve, reject) => {
       let finished = false;
       const finish = () => {

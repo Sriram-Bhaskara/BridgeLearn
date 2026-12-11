@@ -158,44 +158,164 @@ window.BL_JOURNEYS = {
     bank: 'slope-rate',
     lesson: 'm11'
   },
-  b10: {
-    title: 'Heredity and Genetics',
-    concept: 'ratio',
-    lead: 'Mendel’s 3 : 1 is the ratio you learned in Maths, applied to pea plants.',
+  p10e: {
+    title: 'Electricity',
+    concept: 'direct-proportion',
+    lead: 'V = I × R has the same shape as y = k × x. The constant k is the resistance.',
     map: [
-      ['Ratio', 'a : b', 'tall : short = 3 : 1'],
-      ['Equal parts', '3 + 1 = 4 parts', '4 equal groups of plants'],
-      ['Probability', 'favourable ÷ total', 'chance of short = 1 ÷ 4']
+      ['Direct proportion', 'y = k × x', 'V = I × R'],
+      ['The constant', 'k', 'R, resistance in ohms'],
+      ['Rearranging', 'x = y ÷ k', 'I = V ÷ R']
     ],
     q: {
-      t: 'A cross gives 400 pea plants in a 3 : 1 ratio of tall to short. How many are short?',
-      o: [['133', 'maths'], ['100', 'ok'], ['300, the short ones are the 3', 'idea'], ["I don't remember this", 'gone']],
+      t: 'A 10 Ω resistor has 2 A flowing through it. What is the voltage across it?',
+      o: [['5 V', 'maths'], ['20 V', 'ok'], ['12 V', 'idea'], ["I don't remember this", 'gone']],
       patterns: [
-        ['400\\s*[÷/]\\s*3|133', 'maths', 'You divided by 3. A 3 : 1 ratio has 4 equal parts, so divide by 4.'],
-        ['short.*3|300', 'idea', 'Short is the recessive trait, so it is the 1 part, not the 3.']
+        ['10\\s*[/÷]\\s*2|=\\s*5', 'maths', 'You divided instead of multiplying. V = I × R.'],
+        ['add|plus|\\+', 'idea', 'Voltage is not the sum. It is current times resistance.']
       ]
     },
-    r: {
-      t: 'A cross gives 200 plants in a 3 : 1 ratio of round to wrinkled seeds. How many are wrinkled?',
-      o: [['150, the wrinkled ones are the 3', 'idea'], ['67', 'maths'], ['50', 'ok'], ['Still not sure', 'gone']]
-    },
     q2: {
-      t: 'In a 3 : 1 cross, what fraction of the plants show the recessive trait?',
-      o: [['1/4', 'ok'], ['1/3', 'maths'], ['3/4, the recessive trait is the 3', 'idea'], ["I don't remember this", 'gone']]
+      t: 'A lamp has 6 V across it and 3 A through it. What is its resistance?',
+      o: [['18 Ω', 'maths'], ['2 Ω', 'ok'], ['3 Ω, the same as the current', 'idea'], ["I don't remember this", 'gone']]
+    },
+    r: {
+      t: 'A 5 Ω resistor has 4 A through it. What is the voltage?',
+      o: [['20 V', 'ok'], ['1.25 V', 'maths'], ['9 V', 'idea'], ['Still not sure', 'gone']]
     },
     r2: {
-      t: 'A cross gives 120 plants in a 3 : 1 ratio of purple to white flowers. How many are white?',
-      o: [['40', 'maths'], ['30', 'ok'], ['90, the white ones are the 3', 'idea'], ['Still not sure', 'gone']]
+      t: 'A heater has 12 V across it and 4 A through it. What is its resistance?',
+      o: [['48 Ω', 'maths'], ['3 Ω', 'ok'], ['8 Ω', 'idea'], ['Still not sure', 'gone']]
     },
-    lab: { maths: 'the maths', idea: 'the biology idea', gone: 'the memory' },
+    lab: { maths: 'the maths', idea: 'the physics idea', gone: 'the memory' },
     fix: {
-      maths: { h: 'Your biology is fine. The ratio sum slipped.', why: 'A 3 : 1 ratio has 3 + 1 = 4 equal parts, not 3.', steps: ['Add the parts: 3 + 1 = 4 equal parts.', 'One part = 400 ÷ 4 = 100 plants.', 'Short is 1 part: 100 plants.'] },
-      idea: { h: 'Your maths is fine. Which trait is which needs a refresh.', why: 'The dominant trait shows in 3 parts. The recessive trait shows in 1 part.', steps: ['Tall is dominant, so tall is the 3.', 'Short is recessive, so short is the 1.', '1 part of 400 ÷ 4 = 100 short plants.'] },
-      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met ratios in {source}.', steps: ['A ratio 3 : 1 means for every 3 of one, there is 1 of the other.', 'Together that makes groups of 4.', '400 plants make 100 groups, each with 1 short plant.'] }
+      maths: { h: 'Your physics is fine. The rearranging slipped.', why: 'V = I × R has the same shape as y = k × x. Multiply, never divide, to get V.', steps: ['V = I × R. Here I = 2 A and R = 10 Ω.', '2 × 10 = 20 V.', 'To find I instead, divide: I = V ÷ R.'] },
+      idea: { h: "Your maths is fine. What Ohm's law means needs a refresh.", why: 'Resistance is how hard it is for current to flow. More resistance means more voltage needed.', steps: ['Think of water in a pipe. R is a narrow section.', 'Push more water (current) through a narrow pipe and you need more pressure (voltage).', 'V = I × R: 2 A through 10 Ω needs 20 V of push.'] },
+      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met direct proportion in {source}.', steps: ['V = I × R is just y = k × x in disguise.', 'The constant k is the resistance R.', '2 A × 10 Ω = 20 V.'] }
     },
-    next: ['Dihybrid cross: 9 : 3 : 3 : 1', 'Punnett squares', 'Sex determination'],
+    next: ['Series and parallel circuits', 'Power: P = I × V', "Kirchhoff's voltage law"],
+    saved: 20,
+    bank: 'direct-proportion',
+    lesson: 'p10e'
+  },
+  p9w: {
+    title: 'Work and Energy',
+    concept: 'direct-proportion',
+    lead: 'W = F × d has the same shape as y = k × x. The constant k is the force.',
+    map: [
+      ['Direct proportion', 'y = k × x', 'W = F × d'],
+      ['The constant', 'k', 'F, force in newtons'],
+      ['Energy', 'joules', 'work done = energy transferred']
+    ],
+    q: {
+      t: 'A force of 50 N pushes a box 4 m. How much work is done?',
+      o: [['12.5 J', 'maths'], ['200 J', 'ok'], ['54 J', 'idea'], ["I don't remember this", 'gone']],
+      patterns: [
+        ['50\\s*[/÷]\\s*4|12\\.5', 'maths', 'You divided. Work = force times distance.'],
+        ['add|plus|\\+|54', 'idea', 'Work is not the sum. It is force times distance.']
+      ]
+    },
+    q2: {
+      t: '300 J of work is done pushing a crate 6 m. What force was used?',
+      o: [['1800 N', 'maths'], ['50 N', 'ok'], ['306 N', 'idea'], ["I don't remember this", 'gone']]
+    },
+    r: {
+      t: 'A 20 N force moves a trolley 10 m. How much work is done?',
+      o: [['200 J', 'ok'], ['2 J', 'maths'], ['30 J', 'idea'], ['Still not sure', 'gone']]
+    },
+    r2: {
+      t: '400 J of work is done over 8 m. What force was used?',
+      o: [['3200 N', 'maths'], ['50 N', 'ok'], ['408 N', 'idea'], ['Still not sure', 'gone']]
+    },
+    lab: { maths: 'the maths', idea: 'the physics idea', gone: 'the memory' },
+    fix: {
+      maths: { h: 'Your physics is fine. The calculation slipped.', why: 'Work = force × distance. Multiply, do not divide.', steps: ['W = F × d is y = k × x.', '50 N × 4 m = 200 J.', 'To find F from W and d, divide: F = W ÷ d.'] },
+      idea: { h: 'Your maths is fine. The physics concept needs a refresh.', why: 'Work means energy transferred by a force moving through a distance.', steps: ['Imagine pushing a heavy box across a room.', 'Push harder (more force) or further (more distance) = more work.', 'W = F × d: 50 N × 4 m = 200 J of energy transferred.'] },
+      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met multiplication and proportion in {source}.', steps: ['Work = force × distance.', 'The unit is the joule (J) = 1 newton-metre.', '50 × 4 = 200 J.'] }
+    },
+    next: ['Kinetic energy: KE = ½ m v²', 'Potential energy: PE = m g h', 'Conservation of energy'],
+    saved: 15,
+    bank: 'direct-proportion',
+    lesson: 'p9w'
+  },
+  m8r: {
+    title: 'Linear Equations',
+    concept: 'balance',
+    lead: 'Rearranging an equation is balancing: what you do to one side, you do to the other.',
+    map: [
+      ['Balance', 'left = right', 'both sides of the equation stay equal'],
+      ['Inverse operation', 'undo + with −, undo × with ÷', 'isolate the unknown by undoing'],
+      ['Same idea in science', 'F = m × a → a = F ÷ m', 'rearrange any formula the same way']
+    ],
+    q: {
+      t: 'Solve: 3x + 5 = 20',
+      o: [['x = 5', 'ok'], ['x = 8.33', 'maths'], ['x = 25', 'idea'], ["I don't remember this", 'gone']],
+      patterns: [
+        ['20\\s*[/÷]\\s*3|8\\.3|6\\.6', 'maths', 'You divided 20 by 3 without subtracting 5 first.'],
+        ['20\\s*\\+\\s*5|25', 'idea', 'You added instead of subtracting. To undo +5, subtract 5.']
+      ]
+    },
+    q2: {
+      t: 'Solve: 2x − 7 = 9',
+      o: [['x = 1', 'maths'], ['x = 8', 'ok'], ['x = 16', 'idea'], ["I don't remember this", 'gone']]
+    },
+    r: {
+      t: 'Solve: 4x + 3 = 19',
+      o: [['x = 4', 'ok'], ['x = 5.5', 'maths'], ['x = 22', 'idea'], ['Still not sure', 'gone']]
+    },
+    r2: {
+      t: 'Solve: 5x − 10 = 25',
+      o: [['x = 3', 'maths'], ['x = 7', 'ok'], ['x = 35', 'idea'], ['Still not sure', 'gone']]
+    },
+    lab: { maths: 'the calculation', idea: 'the method', gone: 'the memory' },
+    fix: {
+      maths: { h: 'You know the method. The arithmetic slipped.', why: 'Two steps: first undo the addition, then undo the multiplication.', steps: ['3x + 5 = 20. Subtract 5 from both sides: 3x = 15.', 'Divide both sides by 3: x = 5.', 'Check: 3(5) + 5 = 20. Correct.'] },
+      idea: { h: 'The arithmetic is fine. The method needs a refresh.', why: 'To isolate x, undo operations in reverse order: last operation first.', steps: ['The last thing done to x was +5. Undo it: subtract 5.', '3x + 5 − 5 = 20 − 5 gives 3x = 15.', 'Then undo the ×3: divide both sides by 3. x = 5.'] },
+      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met balancing in {source}.', steps: ['An equation is a balance. Keep both sides equal.', 'To move +5 to the other side, subtract 5 from both sides.', 'To remove ×3, divide both sides by 3.'] }
+    },
+    next: ['Simultaneous equations', 'Quadratic equations', 'Rearranging science formulas'],
+    saved: 15,
+    bank: 'balance',
+    lesson: 'm8r'
+  },
+  m9p: {
+    title: 'Probability',
+    concept: 'ratio',
+    lead: 'Probability is a ratio: favourable outcomes divided by total outcomes.',
+    map: [
+      ['Ratio', 'part : whole', 'favourable : total'],
+      ['As a fraction', '1 out of 4 = 1/4', 'P(event) = favourable ÷ total'],
+      ['In chemistry', 'mole ratio 2 : 1', 'chance of picking that element']
+    ],
+    q: {
+      t: 'A bag has 3 red and 7 blue marbles. What is the probability of picking a red one?',
+      o: [['3/7', 'maths'], ['3/10', 'ok'], ['7/10', 'idea'], ["I don't remember this", 'gone']],
+      patterns: [
+        ['3\\s*[/÷]\\s*7|3/7', 'maths', 'You divided red by blue. The denominator should be the total: 3 + 7 = 10.'],
+        ['7/10|7\\s*[/÷]\\s*10', 'idea', 'That is the probability of blue, not red. Use the count of the colour asked about.']
+      ]
+    },
+    q2: {
+      t: 'A fair die is rolled. What is the probability of getting a number greater than 4?',
+      o: [['4/6', 'maths'], ['2/6', 'ok'], ['2/4', 'idea'], ["I don't remember this", 'gone']]
+    },
+    r: {
+      t: 'A bag has 5 green and 15 yellow balls. What is the probability of picking green?',
+      o: [['5/20', 'ok'], ['5/15', 'maths'], ['15/20', 'idea'], ['Still not sure', 'gone']]
+    },
+    r2: {
+      t: 'A box has 4 triangles and 6 circles. Probability of picking a triangle?',
+      o: [['4/6', 'maths'], ['4/10', 'ok'], ['6/10', 'idea'], ['Still not sure', 'gone']]
+    },
+    lab: { maths: 'the fraction', idea: 'what to count', gone: 'the memory' },
+    fix: {
+      maths: { h: 'You know what to count. The fraction slipped.', why: 'The denominator is the total number of outcomes, not the other group.', steps: ['Total marbles: 3 red + 7 blue = 10.', 'P(red) = red ÷ total = 3 ÷ 10 = 3/10.', 'Same idea in chemistry ratios: total parts first, then the one you want.'] },
+      idea: { h: 'Your fractions are fine. What to count needs a refresh.', why: 'Count the outcomes you want on top, all possible outcomes on the bottom.', steps: ['The question asks for red, so red goes on top: 3.', 'Total marbles on the bottom: 3 + 7 = 10.', 'P(red) = 3/10. Same logic as mole ratios in chemistry.'] },
+      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met ratios and fractions in {source}.', steps: ['Probability = what you want ÷ everything possible.', '3 red out of 10 total = 3/10.', 'Same idea as chemical ratios: part over whole.'] }
+    },
+    next: ['Compound events', 'Independent and dependent probability', 'Conditional probability'],
     saved: 15,
     bank: 'ratio',
-    lesson: 'b10'
+    lesson: 'm9p'
   }
 };

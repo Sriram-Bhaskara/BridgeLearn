@@ -94,8 +94,8 @@ function applyRoute(r) {
       if (row) {
         if (!App.row || App.row.id !== row.id) setChapter(row);
         let st = r.st || 'alert';
-        if ((st === 'diagnosis' || st === 'retrymiss') && !App.diag) st = 'alert';
-        if (!App.journey && ['check', 'retry', 'retry2', 'diagnosis', 'retrymiss', 'practice'].includes(st)) st = 'alert';
+        if (['diagnosis', 'retrymiss', 'hint', 'explain'].includes(st) && !App.diag) st = 'alert';
+        if (!App.journey && ['check', 'retry', 'retry2', 'diagnosis', 'retrymiss', 'hint', 'explain', 'practice'].includes(st)) st = 'alert';
         App.state = st;
         App.stage = r.stage || 'q';
         renderBridge();
@@ -364,11 +364,11 @@ function openChapter(id) {
   switchView('view-bridge');
 }
 
-const STEP_OF = { alert: 'alert', check: 'check', ok: 'done', newpart: 'done', diagnosis: 'refresh', practice: 'practice', retry: 'retry', retrymiss: 'retry', retry2: 'retry', stuck: 'retry', plain: 'practice' };
+const STEP_OF = { alert: 'alert', check: 'check', ok: 'done', newpart: 'done', diagnosis: 'refresh', practice: 'practice', retry: 'retry', retrymiss: 'retry', hint: 'hint', retry2: 'retry2', explain: 'explain', stuck: 'explain', plain: 'practice' };
 
 function stepper() {
-  const order = App.journey ? ['alert', 'check', 'refresh', 'practice', 'retry', 'done'] : ['alert', 'refresh', 'practice', 'done'];
-  const names = { alert: 'Bridge', check: 'Quick check', refresh: 'Refresh', practice: 'Practise', retry: 'Retry', done: 'New part' };
+  const order = App.journey ? ['alert', 'check', 'refresh', 'practice', 'retry', 'hint', 'retry2', 'done'] : ['alert', 'refresh', 'practice', 'done'];
+  const names = { alert: 'Bridge', check: 'Quick check', refresh: 'Refresh', practice: 'Practise', retry: 'Retry', hint: 'Hint', retry2: 'Last try', done: 'New part', explain: 'Explain' };
   const at = order.indexOf(STEP_OF[App.state] || 'alert');
   return `<ol class="stepper" aria-label="Progress">${order.map((k, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}>${names[k]}</li>`).join('')}</ol>`;
 }
@@ -454,6 +454,35 @@ function renderBridge() {
       ${fixSteps(fix)}
       <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one more question →</button>
       <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">▶ Watch the refresher again</button></div></div>`;
+  } else if (st === 'hint') {
+    const d = App.diag, fix = j.fix[d.verdict];
+    const cards = buildFlashCards(j, fix, d.verdict);
+    html += `<div class="panel hint-card">
+      <p class="eyebrow">Flash-card hints</p>
+      <h3>Flip each card, then try one last question</h3>
+      <div class="flash-deck">${cards.map((c, i) => `<div class="flash-card" tabindex="0" onclick="this.classList.toggle('flipped')" onkeydown="if(event.key==='Enter')this.classList.toggle('flipped')">
+        <div class="flash-front"><span class="flash-num">${i + 1}</span>${esc(c.front)}</div>
+        <div class="flash-back">${esc(c.back)}</div>
+      </div>`).join('')}</div>
+      <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one last question &rarr;</button>
+      <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">&#9654; Watch the refresher again</button></div></div>`;
+  } else if (st === 'explain') {
+    const d = App.diag, fix = j.fix[d.verdict];
+    const concept = BL_CONCEPTS[BLEngine.primaryConcept(App.row)] || { name: App.row.chapter, idea: '' };
+    const rows = BLEngine.translationRows(App.row, App.bridges, j).slice(0, 4);
+    html += `<div class="panel explain-card">
+      <p class="eyebrow">Full explanation</p>
+      <h3>Here it is, step by step</h3>
+      <div class="explain-note"><h4>${esc(fix.h)}</h4><p>${esc(fix.why.replace('{source}', sourceName()))}</p>
+      <ol>${fix.steps.map(s => `<li>${esc(s.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
+      ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
+      <table class="trans-table"><thead><tr><th></th><th>Maths form</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="muted">Your teacher has been notified so they can follow up.</p>
+      <div class="actions"><button class="btn btn-blue" type="button" onclick="playRefresh('${d.verdict}')">&#9654; Watch the refresher one more time</button>
+      <button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
+    BLDB.setProgress(currentUserProfile, App.row.id, 'stuck');
+    BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} needed the full explanation for "${App.row.chapter}": ${CAUSE_LABEL[d.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
+    renderSyncPill();
   } else if (st === 'practice') {
     html += practicePanel('retry');
   } else if (st === 'plain') {
@@ -554,6 +583,16 @@ function practicePanel(mode) {
     <div class="actions">${next}</div></div>`;
 }
 
+function buildFlashCards(j, fix, verdict) {
+  const cards = fix.steps.map((s, i) => ({ front: `Step ${i + 1}`, back: s.replace('{source}', sourceName()) }));
+  if (j.map && j.map.length) {
+    j.map.forEach(r => {
+      if (r.length >= 3) cards.push({ front: r[0], back: `${r[1]}  →  ${r[2]}` });
+    });
+  }
+  return cards.slice(0, 6);
+}
+
 function startCheck() { App.stage = 'q'; App.state = 'check'; renderBridge(); }
 function startRetry() { App.stage = 'r'; App.state = 'retry'; renderBridge(); }
 function startRetry2() { App.stage = 'r2'; App.state = 'retry2'; renderBridge(); }
@@ -601,13 +640,19 @@ async function submitCheck(ev) {
   playGentleTrySound();
   if (App.stage === 'r' && j.r2) {
     App.diag = wrong;
-    App.state = 'retrymiss';
+    App.state = 'hint';
     renderBridge();
     return;
   }
-  if (App.stage === 'r' || App.stage === 'r2') {
+  if (App.stage === 'r2') {
+    App.diag = wrong;
+    App.state = 'explain';
+    renderBridge();
+    return;
+  }
+  if (App.stage === 'r') {
     BLDB.setProgress(currentUserProfile, App.row.id, 'stuck');
-    BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} is still stuck on “${App.row.chapter}” after a refresh and two retries: ${CAUSE_LABEL[wrong.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
+    BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} is still stuck on “${App.row.chapter}” after a refresh and retries: ${CAUSE_LABEL[wrong.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
     App.state = 'stuck';
     renderBridge();
     renderSyncPill();

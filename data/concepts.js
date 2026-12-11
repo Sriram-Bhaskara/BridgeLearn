@@ -2,7 +2,6 @@ window.BL_STRANDS = {
   maths: { name: 'Maths', color: '#8FA8FF', soft: 'rgba(143,168,255,0.14)', icon: '📐' },
   physics: { name: 'Physics', color: '#FF9A3D', soft: 'rgba(255,154,61,0.14)', icon: '⚡' },
   chemistry: { name: 'Chemistry', color: '#FF5FD2', soft: 'rgba(255,95,210,0.14)', icon: '⚗️' },
-  biology: { name: 'Biology', color: '#3DDC97', soft: 'rgba(61,220,151,0.14)', icon: '🌿' }
 };
 
 window.BL_CONCEPTS = {
@@ -22,7 +21,5 @@ window.BL_CONCEPTS = {
   'area-under-graph': { name: 'Area under a graph', form: 'area = base × height', idea: 'The area under a rate graph gives the total.', bank: 'area-under-graph' },
   'exponential': { name: 'Exponential change', form: 'N = N₀ × rᵗ', idea: 'Growing or shrinking by the same factor each step.', bank: 'exponential' },
   'scientific-notation': { name: 'Powers of ten', form: 'a × 10ⁿ', idea: 'A short way to write very large or very small numbers.', bank: 'scientific-notation' },
-  'units': { name: 'Units and measurement', form: 'value × unit', idea: 'Every quantity needs a unit, and units convert.', bank: 'units' },
-  'cell': { name: 'The cell', form: 'cell → tissue → organ', idea: 'Every living thing is built from cells.', bank: 'cell' },
-  'photosynthesis-respiration': { name: 'Photosynthesis and respiration', form: '6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂', idea: 'The same atoms are rearranged, and the equation balances.', bank: 'photosynthesis-respiration' }
+  'units': { name: 'Units and measurement', form: 'value × unit', idea: 'Every quantity needs a unit, and units convert.', bank: 'units' }
 };

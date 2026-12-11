@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const STRANDS = ['maths', 'physics', 'chemistry', 'biology'];
+export const STRANDS = ['maths', 'physics', 'chemistry'];
 export const BOARDS = ['CBSE', 'ICSE'];
 export const COLUMNS = ['board', 'class', 'subject', 'strand', 'chapter', 'notation', 'concepts', 'journey'];
 

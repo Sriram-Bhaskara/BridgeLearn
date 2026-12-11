@@ -51,18 +51,6 @@ window.BL_LESSONS = {
     ],
     ask: { q: 'A line goes 8 up for every 2 across. Its slope is…', options: ['4', '1/4', '8'], correct: '4' }
   },
-  b10: {
-    title: 'A 3 : 1 ratio means 4 equal parts',
-    visual: [
-      { do: 'say', text: 'Mendel crossed pea plants and got tall and short plants in the ratio 3 to 1.' },
-      { do: 'bars', id: 'r', x: 160, y: 200, w: 640, h: 90, parts: [3, 1], labels: ['tall', 'short'], colors: ['#3DDC97', '#1E6E4C'] },
-      { do: 'say', text: 'Three plus one makes four equal parts. Three parts are tall. One part is short.' },
-      { do: 'say', text: 'With 400 plants, each part is 400 divided by 4, which is 100 plants.' },
-      { do: 'bars', id: 'r2', x: 160, y: 340, w: 640, h: 70, parts: [3, 1], labels: ['300 tall', '100 short'], colors: ['#3DDC97', '#1E6E4C'] },
-      { do: 'say', text: 'So 300 tall plants and 100 short plants. Short is the recessive trait: it is the 1 part.' }
-    ],
-    ask: { q: '80 plants in a 3 : 1 ratio. How many in the smaller group?', options: ['20', '60', '27'], correct: '20' }
-  },
   'concept-direct-proportion': {
     title: 'Direct proportion: y = k × x',
     visual: [
@@ -92,7 +80,7 @@ window.BL_LESSONS = {
     visual: [
       { do: 'bars', id: 'r', x: 160, y: 200, w: 640, h: 90, parts: [3, 1], labels: ['3 parts', '1 part'], colors: ['#8FA8FF', '#3B4A80'] },
       { do: 'say', text: 'A ratio of 3 to 1 splits the whole into 4 equal parts.' },
-      { do: 'say', text: 'In Biology it is tall to short plants. In Chemistry it is the moles in a balanced equation. In Maths it is a probability.' }
+      { do: 'say', text: 'In Chemistry it is the moles in a balanced equation. In Physics it is force ratios. In Maths it is a probability.' }
     ],
     ask: { q: 'A 2 : 3 ratio has how many equal parts?', options: ['5', '6', '1'], correct: '5' }
   },
@@ -111,5 +99,74 @@ window.BL_LESSONS = {
       { do: 'say', text: 'Five times two is ten every time. Learn it once, and use it in three subjects.' }
     ],
     ask: { q: 'In F = m × a, which letter plays the part of k?', options: ['m', 'F', 'a'], correct: 'm' }
+  },
+  p10e: {
+    title: 'Voltage, current and resistance',
+    visual: [
+      { do: 'say', text: 'A resistor is like a narrow section of pipe. Current is the water flow.' },
+      { do: 'actor', id: 'res', kind: 'block', x: 400, y: 320, size: 100, label: '10 Ω' },
+      { do: 'arrow', id: 'cur', x1: 150, y1: 320, x2: 320, y2: 320, color: '#4DE8FF', label: '2 A' },
+      { do: 'say', text: 'Push 2 amps of current through 10 ohms of resistance.' },
+      { do: 'eq', x: 300, y: 180, text: 'V = I × R = 2 × 10 = 20 V', size: 24 },
+      { do: 'say', text: 'V equals I times R. Two times ten is twenty volts.' },
+      { do: 'clear' },
+      { do: 'table', x: 180, y: 150, rows: [['Earlier', 'y = k × x'], ['Now', 'V = I × R'], ['The constant k', 'R, resistance in ohms']] },
+      { do: 'say', text: 'V equals I times R is the same pattern as y equals k times x. The resistance R is the constant.' }
+    ],
+    ask: { q: 'Same current, but the resistance doubles. The voltage…', options: ['doubles', 'halves', 'stays the same'], correct: 'doubles' }
+  },
+  p9w: {
+    title: 'Work equals force times distance',
+    visual: [
+      { do: 'say', text: 'Imagine pushing a heavy box across a room.' },
+      { do: 'actor', id: 'box', kind: 'block', x: 200, y: 340, size: 100, label: 'box' },
+      { do: 'arrow', id: 'f', x1: 80, y1: 340, x2: 170, y2: 340, color: '#FF9A3D', label: '50 N' },
+      { do: 'say', text: 'You push with 50 newtons of force.' },
+      { do: 'move', id: 'box', x: 700, y: 340, ms: 2000, ease: 'linear' },
+      { do: 'bars', x: 160, y: 180, items: [{ label: '4 m', value: 4, max: 10, color: '#3DDC97' }] },
+      { do: 'say', text: 'The box moves 4 metres.' },
+      { do: 'eq', x: 250, y: 120, text: 'W = F × d = 50 × 4 = 200 J', size: 24 },
+      { do: 'say', text: 'Work equals force times distance. 50 times 4 is 200 joules of energy transferred.' },
+      { do: 'clear' },
+      { do: 'table', x: 180, y: 150, rows: [['Pattern', 'y = k × x'], ['Here', 'W = F × d'], ['The constant', 'F, the force']] },
+      { do: 'say', text: 'Push harder or push further, and you do more work. Same direct proportion pattern.' }
+    ],
+    ask: { q: 'Same force, but double the distance. The work done…', options: ['doubles', 'halves', 'stays the same'], correct: 'doubles' }
+  },
+  m8r: {
+    title: 'Solving linear equations by balancing',
+    visual: [
+      { do: 'say', text: 'An equation is a balance. Both sides must stay equal.' },
+      { do: 'eq', x: 300, y: 160, text: '3x + 5 = 20', size: 28 },
+      { do: 'say', text: 'Three x plus five equals twenty. We want x alone.' },
+      { do: 'eq', x: 250, y: 240, text: '3x + 5 − 5 = 20 − 5', size: 22 },
+      { do: 'say', text: 'Subtract 5 from both sides to undo the plus 5.' },
+      { do: 'eq', x: 300, y: 310, text: '3x = 15', size: 28 },
+      { do: 'say', text: 'Three x equals fifteen.' },
+      { do: 'eq', x: 280, y: 380, text: 'x = 15 ÷ 3 = 5', size: 24 },
+      { do: 'say', text: 'Divide both sides by 3. x equals 5.' },
+      { do: 'clear' },
+      { do: 'table', x: 160, y: 160, rows: [['Maths', '3x + 5 = 20 → x = 5'], ['Physics', 'F = m × a → a = F ÷ m'], ['Same idea', 'undo the operation on both sides']] },
+      { do: 'say', text: 'Rearranging a science formula is the same skill. What you do to one side, you do to the other.' }
+    ],
+    ask: { q: 'Solve 2x + 4 = 12. x equals…', options: ['4', '8', '6'], correct: '4' }
+  },
+  m9p: {
+    title: 'Probability as a ratio',
+    visual: [
+      { do: 'say', text: 'A bag has 3 red marbles and 7 blue marbles.' },
+      { do: 'actor', id: 'r1', kind: 'ball', x: 250, y: 300, size: 40, color: '#FF5C7A', label: 'R' },
+      { do: 'actor', id: 'r2', kind: 'ball', x: 310, y: 300, size: 40, color: '#FF5C7A', label: 'R' },
+      { do: 'actor', id: 'r3', kind: 'ball', x: 370, y: 300, size: 40, color: '#FF5C7A', label: 'R' },
+      { do: 'actor', id: 'b1', kind: 'ball', x: 450, y: 300, size: 40, color: '#8FA8FF', label: 'B' },
+      { do: 'actor', id: 'b2', kind: 'ball', x: 510, y: 300, size: 40, color: '#8FA8FF', label: 'B' },
+      { do: 'say', text: 'Three red out of ten total. The probability of red is three tenths.' },
+      { do: 'eq', x: 250, y: 180, text: 'P(red) = 3 ÷ 10 = 3/10', size: 24 },
+      { do: 'say', text: 'Favourable outcomes on top, total outcomes on the bottom.' },
+      { do: 'clear' },
+      { do: 'table', x: 160, y: 160, rows: [['Maths', 'P = favourable ÷ total'], ['Chemistry', 'mole ratio 2:1 → fraction = 2/3'], ['Same idea', 'part over whole, as a fraction']] },
+      { do: 'say', text: 'Probability and chemical ratios are the same fraction idea. Part over whole.' }
+    ],
+    ask: { q: '5 red and 15 blue. P(red) = …', options: ['5/20', '5/15', '15/20'], correct: '5/20' }
   }
 };

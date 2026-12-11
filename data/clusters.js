@@ -26,13 +26,11 @@ window.BL_CLUSTERS = {
     lesson: 'concept-ratio',
     members: [
       { strand: 'maths', chapter: 'Probability', formula: 'P = favourable ÷ total', k: 'the parts', example: '1 part out of 4: P = 1/4', new: 'Sample spaces, complementary events' },
-      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction' },
-      { strand: 'biology', chapter: 'Heredity and Evolution', formula: 'tall : short = 3 : 1', k: 'the trait ratio', example: '400 plants: 300 tall, 100 short', new: 'Sex determination, evolution' }
+      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction' }
     ],
     checks: [
       { strand: 'maths', t: 'A bag has 3 red and 1 blue ball. Chance of blue?', o: [['1/4', 'ok'], ['1/3', 'maths'], ['3/4, red is more', 'idea']] },
-      { strand: 'chemistry', t: '2H₂ + O₂ → 2H₂O. How many mol of O₂ react with 6 mol of H₂?', o: [['12 mol', 'maths'], ['3 mol', 'ok'], ['6 mol, the same amount', 'idea']] },
-      { strand: 'biology', t: '200 plants in a 3 : 1 tall to short ratio. How many short?', o: [['50', 'ok'], ['67', 'maths'], ['150, short is the 3', 'idea']] }
+      { strand: 'chemistry', t: '2H₂ + O₂ → 2H₂O. How many mol of O₂ react with 6 mol of H₂?', o: [['12 mol', 'maths'], ['3 mol', 'ok'], ['6 mol, the same amount', 'idea']] }
     ]
   }
 };

@@ -1,6 +1,6 @@
 let isAudioOn = true;
 let isVoiceOn = false;
-let speechRate = 1;
+let speechRate = 0.85;
 let audioCtx = null;
 let preferredVoice = null;
 let voiceChoices = [];
@@ -72,12 +72,15 @@ function cleanTextForSpeech(text) {
 function rankVoiceName(v) {
   const n = (v.name || '').toLowerCase();
   let score = 0;
-  if (n.includes('natural')) score += 8;
-  if (n.includes('aria') || n.includes('jenny') || n.includes('neerja')) score += 9;
-  if (n.includes('google')) score += 6;
+  if (n.includes('natural')) score += 12;
+  if (n.includes('aria') || n.includes('jenny') || n.includes('neerja')) score += 11;
+  if (n.includes('neural') || n.includes('enhanced')) score += 10;
+  if (n.includes('samantha') || n.includes('karen') || n.includes('moira')) score += 8;
+  if (n.includes('google') && !n.includes('espeak')) score += 7;
   if (n.includes('female') || n.includes('zira') || n.includes('heera')) score += 4;
+  if (n.includes('espeak') || n.includes('mbrola')) score -= 10;
   if ((v.lang || '').startsWith('en')) score += 5;
-  if ((v.lang || '').toLowerCase().includes('en-in')) score += 7;
+  if ((v.lang || '').toLowerCase().includes('en-in')) score += 6;
   return score;
 }
 
@@ -111,7 +114,7 @@ function speak(text, onEnd, force) {
   if (!cleaned) { if (onEnd) onEnd(); return null; }
   const utt = new SpeechSynthesisUtterance(cleaned);
   utt.rate = speechRate;
-  utt.pitch = 1.05;
+  utt.pitch = 1.0;
   if (preferredVoice) utt.voice = preferredVoice;
   if (onEnd) { utt.onend = onEnd; utt.onerror = onEnd; }
   window.speechSynthesis.speak(utt);

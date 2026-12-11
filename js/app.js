@@ -255,7 +255,7 @@ async function demoLogin(role) {
   $('auth-error').textContent = '';
   $('auth-email').value = `${role}@bridgelearn.app`;
   $('auth-password').value = 'demo123';
-  try { startSession(await BLDB.login(`${role}@bridgelearn.app`, 'demo123')); }
+  try { startSession(await BLDB.login(`${role}@bridgelearn.app`, 'demo123')); BLKinetic.login(); }
   catch (e) { $('auth-error').textContent = e.message || 'The demo account could not be opened.'; }
 }
 
@@ -286,6 +286,7 @@ async function submitAuth(ev) {
       profile = await BLDB.login($('auth-email').value, $('auth-password').value);
     }
     startSession(profile);
+    BLKinetic.login();
   } catch (e) {
     $('auth-error').textContent = e.message || 'Something went wrong.';
   } finally {
@@ -295,6 +296,7 @@ async function submitAuth(ev) {
 
 function startGuest() {
   startSession({ uid: 'guest', name: 'Guest', role: 'student', board: window.BL_CONFIG.DEFAULT_BOARD || 'CBSE', cls: window.BL_CONFIG.DEFAULT_CLASS || 11, avatar: '👀', isGuest: true });
+  BLKinetic.login();
 }
 
 function startSession(profile) {
@@ -332,7 +334,7 @@ function renderHome() {
     b.setAttribute('aria-pressed', App.strand === t.id);
     b.style.setProperty('--c', t.color);
     b.innerHTML = `${t.icon} ${esc(t.name)} <span class="count">${t.rows.length}</span>`;
-    b.onclick = () => { App.strand = t.id; renderHome(); };
+    b.onclick = () => { if (App.strand === t.id) return; App.strand = t.id; renderHome(); BLKinetic.subject(t.id); };
     tabs.appendChild(b);
   });
 

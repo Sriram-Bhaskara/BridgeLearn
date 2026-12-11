@@ -645,3 +645,18 @@ body.high-contrast .cover-hero { -webkit-text-fill-color: #FFFFFF; background: n
 .solve-alt{margin:0}
 
 .solve-link .sl-t{opacity:1;font-size:1rem}
+
+.kt-overlay { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; contain: strict; background: radial-gradient(ellipse at center, rgba(6, 8, 16, 0.4) 0%, rgba(4, 5, 10, 0.86) 78%); }
+.kt-word { position: absolute; left: 50%; top: 50%; white-space: nowrap; font: italic 700 clamp(3rem, 10vw, 8.5rem)/1.05 'Space Grotesk', system-ui, sans-serif; letter-spacing: 0.01em; will-change: transform, opacity; }
+.kt-text { position: relative; display: inline-block; color: color-mix(in srgb, #FFFFFF 72%, var(--core)); text-shadow: 0 0 1px #FFFFFF, 0 0 6px var(--core), 0 0 16px var(--core), 0 0 34px var(--bloom), 0 0 70px var(--bloom); }
+.kt-l { display: inline-block; will-change: transform, opacity; }
+.kt-ghost { position: absolute; left: 0; top: 0; color: var(--bloom); filter: blur(7px); opacity: 0; will-change: transform, opacity; }
+.kt-g2 { color: var(--shift); filter: blur(4px); }
+.kt-acc { position: absolute; left: -12%; right: -12%; height: 0.06em; border-radius: 99px; opacity: 0; will-change: transform, opacity; box-shadow: 0 0 10px var(--core), 0 0 26px var(--bloom); }
+.kt-rise .kt-acc { top: -0.1em; background: linear-gradient(90deg, transparent, var(--bloom) 45%, #FFFFFF); transform-origin: right center; }
+.kt-fall .kt-acc { top: 1.14em; background: linear-gradient(270deg, transparent, var(--bloom) 45%, #FFFFFF); transform-origin: left center; }
+.kt-sweep .kt-acc { top: 1.16em; left: 0; right: -16%; background: linear-gradient(90deg, transparent, var(--bloom) 40%, #FFFFFF); transform-origin: left center; }
+.kt-fall .kt-acc::before, .kt-sweep .kt-acc::after { content: ''; position: absolute; top: 50%; width: 0.3em; height: 0.3em; border-top: 0.06em solid #FFFFFF; border-right: 0.06em solid #FFFFFF; filter: drop-shadow(0 0 6px var(--core)); }
+.kt-sweep .kt-acc::after { right: 0.04em; transform: translateY(-50%) rotate(45deg); }
+.kt-fall .kt-acc::before { left: 0.04em; transform: translateY(-50%) rotate(-135deg); }
+.kt-trio .kt-word { font-size: clamp(2.2rem, 7vw, 6rem); }

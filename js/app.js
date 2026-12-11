@@ -2,6 +2,7 @@ const VIEWS = ['view-welcome', 'view-auth', 'view-home', 'view-bridge', 'view-le
 const AVATARS = ['😎', '🧠', '🔥', '👾', '🦊', '🐸', '🎧', '⚡', '🌙', '🛹', '👩‍🏫', '👨‍🏫'];
 const CAUSE_LABEL = { ok: 'Correct', maths: 'The maths slipped', idea: 'The idea needs a refresh', gone: 'The memory has faded' };
 const SOURCE_LABEL = { rules: 'Matched from your answer', library: 'Matched from your working', ai: 'AI read your working' };
+const TYPE_COLOR = { vertical: '#5B7CFA', horizontal: '#FF9A3D', diagonal: '#FF5FD2' };
 const TYPE_LABEL = { vertical: 'Same subject, earlier year', horizontal: 'Another subject, same year', diagonal: 'Another subject, earlier year' };
 
 let currentUserProfile = null;
@@ -516,6 +517,25 @@ function asOf(cid, strand) {
   return a[strand] || (strand === 'science' ? a.physics : null);
 }
 
+function typeLegend(list) {
+  const present = new Set(list.map(b => b.type));
+  const text = { vertical: 'Vertical bridge: same subject, earlier year', horizontal: 'Horizontal bridge: another subject, same year', diagonal: 'Diagonal bridge: another subject, earlier year' };
+  return `<ul class="type-legend">${['vertical', 'horizontal', 'diagonal'].map(t => `<li class="${present.has(t) ? '' : 'off'}"><i style="background:${TYPE_COLOR[t]}"></i>${text[t]}</li>`).join('')}</ul>`;
+}
+
+function bridgeSteps(row, bridges, j) {
+  const types = new Set(bridges.map(b => b.type));
+  const subjects = new Set(bridges.map(b => strandInfo(b.row.strand).name));
+  const mins = j && j.saved ? `about ${Math.max(15, j.saved)} to ${Math.max(25, j.saved + 5)}` : '15 to 25';
+  return `<ol class="bsteps">
+    <li class="done"><b>1 · Detect</b><span>Found ${bridges.length} earlier chapter${bridges.length === 1 ? '' : 's'} on the same idea, across ${[...subjects].join(', ')}.</span></li>
+    <li class="done"><b>2 · Translate</b><span>Old notation → new notation, in the table below.</span></li>
+    <li class="now"><b>3 · Check</b><span>${j && j.q3 ? '3 quick questions' : 'A quick check'}. All right? You skip ahead.</span></li>
+    <li><b>4 · Diagnose</b><span>Wrong? We find if it was the maths, the idea or the memory.</span></li>
+  </ol>
+  <p class="saves">⏱ Pass the check and skip the old part: <b>${mins} minutes saved</b> (our estimate).</p>`;
+}
+
 function bridgeHub(row, bridges) {
   const generic = new Set(['rearranging', 'units', 'scientific-notation', 'balance']);
   const cands = [...new Set([...(row.concepts || []), ...bridges.flatMap(b => b.shared)])].filter(c => {
@@ -560,37 +580,42 @@ function bridgeMap(row, bridges) {
   const lanes = [];
   [...list.map(b => b.row.strand), row.strand].forEach(x => { if (!lanes.includes(x)) lanes.push(x); });
   const classes = [...new Set(list.map(b => b.row.cls))].sort((a, b) => a - b);
-  const cols = classes.length + 1;
-  const colW = 150, laneH = 120, padL = 70, padT = 34;
-  const W = padL + cols * colW, H = padT + lanes.length * laneH + 8;
+  const colW = 150, padL = 70, padT = 34;
+  const stack = {};
+  list.forEach(b => { const k = b.row.cls + '|' + b.row.strand; stack[k] = (stack[k] || 0) + 1; });
+  const laneH = {};
+  lanes.forEach(st => { const m = Math.max(1, ...list.filter(b => b.row.strand === st).map(b => stack[b.row.cls + '|' + b.row.strand])); laneH[st] = 70 + (m - 1) * 46; });
+  const laneTop = {};
+  let acc = padT;
+  lanes.forEach(st => { laneTop[st] = acc; acc += laneH[st]; });
+  const W = padL + (classes.length + 1) * colW, H = acc + 8;
   const cx = c => padL + (c === 'target' ? classes.length : classes.indexOf(c)) * colW + colW / 2;
-  const cy = st => padT + lanes.indexOf(st) * laneH + laneH / 2;
+  const cy = st => laneTop[st] + 26;
   const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
   const used = {};
   const nodes = list.map(b => {
     const k = b.row.cls + '|' + b.row.strand;
     const off = used[k] = (used[k] || 0) + 1;
-    return { b, x: cx(b.row.cls), y: cy(b.row.strand) + (off - 1) * 46 - 18 };
+    return { b, x: cx(b.row.cls), y: cy(b.row.strand) + (off - 1) * 46 };
   });
-  const tx = cx('target'), ty = cy(row.strand) - 18;
+  const tx = cx('target'), ty = cy(row.strand);
   const col = st => strandInfo(st).color;
   let svg = `<svg class="bmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of earlier chapters that connect to ${esc(row.chapter)}">`;
   lanes.forEach(st => {
-    const y = cy(st);
-    svg += `<rect x="0" y="${y - laneH / 2 + 4}" width="${W}" height="${laneH - 8}" rx="10" fill="${col(st)}" opacity="0.07"/><text x="10" y="${y + 4}" font-size="12" font-weight="700" fill="${col(st)}">${esc(strandInfo(st).name)}</text>`;
+    svg += `<rect x="0" y="${laneTop[st] + 2}" width="${W}" height="${laneH[st] - 6}" rx="10" fill="${col(st)}" opacity="0.07"/><text x="10" y="${cy(st) + 4}" font-size="12" font-weight="700" fill="${col(st)}">${esc(strandInfo(st).name)}</text>`;
   });
   classes.forEach(c => { svg += `<text x="${cx(c)}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${c}</text>`; });
   svg += `<text x="${tx}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${row.cls} · now</text>`;
   nodes.forEach(n => {
     const mx = (n.x + tx) / 2;
-    svg += `<path d="M${n.x + 10} ${n.y} C ${mx} ${n.y}, ${mx} ${ty}, ${tx - 14} ${ty}" fill="none" stroke="${col(n.b.row.strand)}" stroke-width="2.5" opacity="0.75"${n.b.type === 'vertical' ? '' : ' stroke-dasharray="6 5"'}/>`;
+    svg += `<path d="M${n.x + 10} ${n.y} C ${mx} ${n.y}, ${mx} ${ty}, ${tx - 14} ${ty}" fill="none" stroke="${TYPE_COLOR[n.b.type] || '#888'}" stroke-width="3" opacity="0.85"/>`;
   });
   nodes.forEach(n => {
     const c = col(n.b.row.strand);
     svg += `<g><title>Class ${n.b.row.cls} ${esc(strandInfo(n.b.row.strand).name)}: ${esc(n.b.row.chapter)}</title><circle cx="${n.x}" cy="${n.y}" r="10" fill="${c}"/><text x="${n.x}" y="${n.y + 24}" font-size="11" text-anchor="middle" fill="currentColor">${esc(cut(n.b.row.chapter, 22))}</text></g>`;
   });
   svg += `<g><circle cx="${tx}" cy="${ty}" r="14" fill="${col(row.strand)}" stroke="#fff" stroke-width="3"/><text x="${tx}" y="${ty + 30}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${esc(cut(row.chapter, 22))}</text></g></svg>`;
-  return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}<p class="muted small">Each dot is an earlier chapter that uses the same idea. Lines run into the chapter you opened.</p></div>`;
+  return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}${typeLegend(list)}</div>`;
 }
 
 function kitData() {
@@ -659,6 +684,7 @@ function renderBridge() {
         <p class="eyebrow">Bridge alert</p>
         <h3>Remember? You already know this.</h3>
         <p class="lead">${esc(j ? j.lead : `This chapter reuses ideas you met earlier: ${App.bridges[0].shared.map(c => (BL_CONCEPTS[c] || {}).name || c).join(', ')}.`)}</p>
+        ${bridgeSteps(row, App.bridges, j)}
         ${bridgeHub(row, App.bridges)}
         ${bridgeMap(row, App.bridges)}
         <ul class="sources">${shown.map(sourceLine).join('')}</ul>

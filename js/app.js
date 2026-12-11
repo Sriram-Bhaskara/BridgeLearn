@@ -617,6 +617,30 @@ function bridgeMap(row, bridges) {
   return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}${typeLegend(list)}</div>`;
 }
 
+function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+function deckHTML(cards) {
+  return `<div class="deck" data-i="0">
+    <p class="deck-count"><span class="deck-n">1</span> of ${cards.length}</p>
+    ${cards.map((c, i) => `<div class="dcard ${i ? 'hidden' : ''}">
+      <p class="dfront">${esc(c.front)}</p>
+      <button class="btn btn-blue dshow" type="button" onclick="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden')">Show the answer</button>
+      <div class="dback hidden"><p class="dmain">${esc(c.back)}</p>${c.points && c.points.length ? `<ul>${c.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>
+    </div>`).join('')}
+    ${cards.length > 1 ? `<div class="actions deck-nav"><button class="btn" type="button" onclick="deckGo(this,-1)">← Previous</button><button class="btn btn-green" type="button" onclick="deckGo(this,1)">Next card →</button></div>` : ''}
+  </div>`;
+}
+
+function deckGo(btn, d) {
+  const deck = btn.closest('.deck');
+  const cards = deck.querySelectorAll('.dcard');
+  let i = Number(deck.dataset.i) + d;
+  i = (i + cards.length) % cards.length;
+  deck.dataset.i = i;
+  cards.forEach((c, n) => c.classList.toggle('hidden', n !== i));
+  deck.querySelector('.deck-n').textContent = i + 1;
+}
+
 function kitData() {
   const row = App.row, j = App.journey;
   const cons = (row.concepts || []).map(c => BL_CONCEPTS[c]).filter(Boolean);
@@ -629,12 +653,32 @@ function kitData() {
   notes.push({ h: 'What is actually new', items: j ? j.next : fallbackNext(row) });
   notes.push({ h: 'How to revise', items: ['Read the notes once, then cover them and try the flash cards.', 'Say each answer out loud before you flip the card.', 'Finish with a practice game to lock it in.'] });
   const cards = [];
-  cons.forEach(c => cards.push({ front: `What is ${c.name.toLowerCase()}?`, back: `${c.idea}${c.form ? '  ' + c.form : ''}` }));
-  if (row.f) cards.push({ front: `Key formula in ${row.chapter}`, back: row.f });
-  earlier.slice(0, 4).forEach(b => cards.push({ front: `Where have you met ${((BL_CONCEPTS[b.shared[0]] || {}).name || 'this idea').toLowerCase()} before?`, back: `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}` }));
-  if (bank) [...(bank.easy || []).slice(0, 3), ...(bank.medium || []).slice(0, 3)].forEach(q => cards.push({ front: q.q, back: `Answer: ${q.a}` }));
-  if (!cards.length) cards.push({ front: `What is the main idea of ${row.chapter}?`, back: 'Write it in one line from your textbook, then check it with your teacher.' });
-  return { notes, cards: cards.slice(0, 12), hasBank: !!bank };
+  const cids = row.concepts || [];
+  const asLines = cid => ['maths', 'physics', 'chemistry'].filter(st => asOf(cid, st)).map(st => `In ${strandInfo(st).name}: ${asOf(cid, st).f}. ${cap(asOf(cid, st).t)}. For example: ${asOf(cid, st).ex}.`);
+  cids.forEach(cid => {
+    const c = BL_CONCEPTS[cid];
+    if (!c) return;
+    cards.push({ front: `What is ${c.name.toLowerCase()}?`, back: c.idea, points: [`Formula: ${c.form}`, ...asLines(cid).slice(0, 3)] });
+  });
+  const mainCid = cids.find(c => asOf(c, row.strand)) || cids[0];
+  if (row.f) {
+    const a2 = mainCid ? asOf(mainCid, row.strand) : null;
+    cards.push({ front: `Key formula in ${row.chapter}`, back: row.f, points: a2 ? [a2.t.charAt(0).toUpperCase() + a2.t.slice(1), `Example: ${a2.ex}`, `It is the same idea as ${(BL_CONCEPTS[mainCid] || {}).name || 'what you learned earlier'}.`] : [`Learn what each symbol stands for, and its unit.`, `Write it from memory, then check.`] });
+  }
+  earlier.slice(0, 4).forEach(b => {
+    const cid = b.shared[0], c = BL_CONCEPTS[cid] || {};
+    const a1 = asOf(cid, b.row.strand), a2 = asOf(cid, row.strand);
+    cards.push({ front: `Where have you met ${(c.name || 'this idea').toLowerCase()} before?`, back: `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}`, points: [c.idea, a1 ? `Then: ${a1.f}. ${cap(a1.t)}.` : `Then: ${b.row.f || b.row.chapter}`, a2 ? `Now: ${a2.f}. ${cap(a2.t)}.` : `Now: ${row.f || row.chapter}`, a2 ? `Example now: ${a2.ex}` : ''].filter(Boolean) });
+  });
+  if (bank) {
+    const c = BL_CONCEPTS[mainCid] || {};
+    [...(bank.easy || []).slice(0, 3), ...(bank.medium || []).slice(0, 3)].forEach(q => {
+      const wrong = q.o.filter(x => x !== q.a);
+      cards.push({ front: q.q, back: `Answer: ${q.a}`, points: [c.name ? `Idea used: ${c.name} (${c.form})` : 'Use the formula for this idea.', wrong.length ? `Common wrong answers: ${wrong.join(', ')}` : '', 'Check the units, and which quantity you are solving for.'].filter(Boolean) });
+    });
+  }
+  if (!cards.length) cards.push({ front: `What is the main idea of ${row.chapter}?`, back: 'Write it in one line from your textbook.', points: ['Then check it with your teacher.', 'Try to give one example.'] });
+  return { notes, cards: cards.slice(0, 14), hasBank: !!bank };
 }
 
 function setKit(t) { App.kitTab = t; renderBridge(); }
@@ -643,7 +687,7 @@ function kitPanel() {
   const k = kitData(), tab = App.kitTab || 'notes';
   const body = tab === 'notes'
     ? k.notes.map(n => `<div class="kit-note"><h4>${esc(n.h)}</h4><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')
-    : `<p class="muted small">Tap a card to flip it.</p><div class="flash-deck">${k.cards.map((c, i) => `<div class="flash-card" tabindex="0" onclick="this.classList.toggle('flipped')" onkeydown="if(event.key==='Enter')this.classList.toggle('flipped')"><div class="flash-front"><span class="flash-num">${i + 1}</span>${esc(c.front)}</div><div class="flash-back">${esc(c.back)}</div></div>`).join('')}</div>`;
+    : deckHTML(k.cards);
   return `<div class="panel kit">
     <p class="eyebrow">Study kit</p>
     <h3>${esc(App.row.chapter)}</h3>
@@ -730,10 +774,7 @@ function renderBridge() {
     html += `<div class="panel hint-card">
       <p class="eyebrow">Flash-card hints</p>
       <h3>Flip each card, then try one last question</h3>
-      <div class="flash-deck">${cards.map((c, i) => `<div class="flash-card" tabindex="0" onclick="this.classList.toggle('flipped')" onkeydown="if(event.key==='Enter')this.classList.toggle('flipped')">
-        <div class="flash-front"><span class="flash-num">${i + 1}</span>${esc(c.front)}</div>
-        <div class="flash-back">${esc(c.back)}</div>
-      </div>`).join('')}</div>
+      ${deckHTML(cards)}
       <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one last question &rarr;</button>
       <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">&#9654; Watch the refresher again</button></div></div>`;
   } else if (st === 'explain') {
@@ -784,16 +825,47 @@ function renderBridge() {
 function checkForm() {
   const j = App.journey;
   const keys = App.stage === 'q' ? ['q', 'q2', 'q3'].filter(k => j[k]) : [App.stage];
-  const label = App.stage === 'q' ? `Quick check · ${keys.length} question${keys.length > 1 ? 's' : ''}` : App.stage === 'r2' ? 'Last try · 1 question' : 'Retry · 1 question';
+  const multi = keys.length > 1;
+  const label = App.stage === 'q' ? 'Quick check' : App.stage === 'r2' ? 'Last try' : 'Retry';
   return `<form class="panel" id="check-form" onsubmit="submitCheck(event)" novalidate>
-    <p class="eyebrow">${label}</p>
-    ${keys.map((k, n) => `<fieldset class="q-block" data-key="${k}"><legend>${keys.length > 1 ? `<span class="q-num">${n + 1}/${keys.length}</span> ` : ''}${esc(j[k].t)}</legend>
-      <div class="options">${j[k].o.map((o, i) => `<label class="opt"><input type="radio" name="opt-${k}" value="${i}"><span>${esc(o[0])}</span></label>`).join('')}</div></fieldset>`).join('')}
-    <details class="working-box"><summary>Add your working <span class="muted">(optional, helps the AI spot what slipped)</span></summary>
-    <textarea id="working" rows="2" placeholder="e.g. a = 10 × 2 = 20"></textarea></details>
+    <p class="eyebrow"><span id="q-label">${label}${multi ? ` · question 1 of ${keys.length}` : ' · 1 question'}</span></p>
+    ${multi ? `<div class="q-progress" aria-hidden="true"><span id="q-bar" style="width:${100 / keys.length}%"></span></div>` : ''}
+    ${keys.map((k, n) => `<fieldset class="q-block ${n ? 'hidden' : ''}" data-key="${k}" data-i="${n}"><legend>${esc(j[k].t)}</legend>
+      <div class="options">${j[k].o.map((o, i) => `<label class="opt"><input type="radio" name="opt-${k}" value="${i}"><span>${esc(o[0])}</span></label>`).join('')}</div>
+      <details class="working-box"><summary>Add your working for this question <span class="muted">(optional)</span></summary>
+      <textarea class="working" rows="2" placeholder="e.g. a = 10 × 2 = 20"></textarea></details></fieldset>`).join('')}
     <p id="check-error" class="error" role="alert"></p>
-    <div class="actions"><button class="btn btn-green" type="submit" id="check-submit">Check my answer${keys.length > 1 ? 's' : ''}</button></div>
+    <div class="actions">
+      <button class="btn hidden" type="button" id="q-back" onclick="qStep(-1)">← Back</button>
+      ${multi ? '<button class="btn btn-green" type="button" id="q-next" onclick="qStep(1)">Next question →</button>' : ''}
+      <button class="btn btn-green ${multi ? 'hidden' : ''}" type="submit" id="check-submit">Check my answer${multi ? 's' : ''}</button>
+    </div>
   </form>`;
+}
+
+function qShow(i) {
+  const blocks = Array.from(document.querySelectorAll('#check-form .q-block'));
+  blocks.forEach((b, n) => b.classList.toggle('hidden', n !== i));
+  const last = i === blocks.length - 1;
+  $('q-back').classList.toggle('hidden', i === 0);
+  const nx = $('q-next');
+  if (nx) nx.classList.toggle('hidden', last);
+  $('check-submit').classList.toggle('hidden', !last);
+  const bar = $('q-bar');
+  if (bar) bar.style.width = `${((i + 1) / blocks.length) * 100}%`;
+  const lab = $('q-label');
+  if (lab) lab.textContent = lab.textContent.replace(/question \d+ of \d+/, `question ${i + 1} of ${blocks.length}`);
+  $('check-error').textContent = '';
+}
+
+function qStep(d) {
+  const blocks = Array.from(document.querySelectorAll('#check-form .q-block'));
+  const cur = blocks.findIndex(b => !b.classList.contains('hidden'));
+  if (d > 0 && !blocks[cur].querySelector('input:checked')) {
+    $('check-error').textContent = 'Pick an answer first.';
+    return;
+  }
+  qShow(Math.max(0, Math.min(blocks.length - 1, cur + d)));
 }
 
 function newPartPanel() {
@@ -857,13 +929,14 @@ function practicePanel(mode) {
 }
 
 function buildFlashCards(j, fix, verdict) {
-  const cards = fix.steps.map((s, i) => ({ front: `Step ${i + 1}`, back: s.replace('{source}', sourceName()) }));
-  if (j.map && j.map.length) {
-    j.map.forEach(r => {
-      if (r.length >= 3) cards.push({ front: r[0], back: `${r[1]}  →  ${r[2]}` });
-    });
-  }
-  return cards.slice(0, 6);
+  const cid = j.concept || BLEngine.primaryConcept(App.row);
+  const c = BL_CONCEPTS[cid] || {};
+  const extra = [c.idea, ...['maths', 'physics', 'chemistry'].filter(st => asOf(cid, st)).slice(0, 2).map(st => `${strandInfo(st).name}: ${asOf(cid, st).f}. ${asOf(cid, st).ex}.`)].filter(Boolean);
+  const cards = fix.steps.map((st, i) => ({ front: `Step ${i + 1}: ${i === 0 ? 'start here' : i === fix.steps.length - 1 ? 'finish' : 'next'}`, back: st.replace('{source}', sourceName()), points: i === 0 ? extra : [] }));
+  (j.map || []).forEach(r => {
+    if (r.length >= 3) cards.push({ front: r[0], back: `${r[1]}  →  ${r[2]}`, points: [`Before: ${r[1]}`, `Now: ${r[2]}`, 'Same idea, new symbols.'] });
+  });
+  return cards.slice(0, 7);
 }
 
 function startCheck() { App.stage = 'q'; App.state = 'check'; renderBridge(); }
@@ -877,23 +950,20 @@ async function submitCheck(ev) {
   const blocks = Array.from(document.querySelectorAll('#check-form .q-block'));
   const picks = blocks.map(b => b.querySelector('input:checked'));
   if (picks.some(p => !p)) {
-    $('check-error').textContent = blocks.length > 1 ? 'Answer every question first.' : 'Pick an answer first.';
-    const first = blocks[picks.findIndex(p => !p)];
-    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    qShow(picks.findIndex(p => !p));
+    $('check-error').textContent = 'Pick an answer for this question first.';
     return;
   }
   const btn = $('check-submit');
   btn.disabled = true;
   btn.textContent = 'Checking…';
-  const working = $('working').value;
   const results = [];
-  let workingUsed = false;
   for (let i = 0; i < blocks.length; i++) {
     const key = blocks[i].dataset.key;
     const idx = Number(picks[i].value);
     const kind = j[key].o[idx][1];
-    const w = kind !== 'ok' && !workingUsed ? working : '';
-    if (w) workingUsed = true;
+    const wEl = blocks[i].querySelector('textarea');
+    const w = kind !== 'ok' && wEl ? wEl.value : '';
     const d = await BLEngine.diagnose({ journey: j, journeyId: App.row.journey, stage: key, optionIndex: idx, working: w, chapterTitle: App.row.chapter });
     BLDB.recordAttempt(currentUserProfile, { journeyId: App.row.journey, chapterId: App.row.id, stage: key, answer: d.answer, working: w, cause: d.verdict, source: d.source, correct: d.verdict === 'ok' });
     d.qText = j[key].t;

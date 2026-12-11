@@ -90,6 +90,6 @@ export default async function handler(req, res) {
       source: 'ai'
     });
   } catch (err) {
-    res.status(502).json({ error: 'diagnosis unavailable' });
+    res.status(502).json({ error: 'diagnosis unavailable', debug: String(err?.message || err).slice(0, 200) });
   }
 }

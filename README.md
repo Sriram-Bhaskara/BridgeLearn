@@ -6,6 +6,17 @@ When a student opens a new chapter, BridgeLearn shows what they already know fro
 
 Browser Back and Forward work across every screen. Reading aloud is off by default: turn it on in Settings or with the lesson's Read aloud button.
 
+## Live demo
+
+**https://claude.ai/artifact/TbSuqbEs1kj1JrK27dDy4K**
+
+Open it and sign in with a demo account (below), or choose **Try as guest**. Nothing needs to be installed.
+
+The hosted demo runs in Local mode, so it works a little differently from a local run with Supabase and Vercel:
+- **Diagnosis** uses the rule-based causes and the working-pattern library. The Gemini call to `/api/diagnose` is turned off.
+- **Accounts and progress** are saved only in each visitor's own browser.
+- **Offline caching** is off, because the hosting does not allow a service worker.
+
 ## Run it
 
 ```

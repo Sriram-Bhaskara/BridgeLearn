@@ -528,6 +528,12 @@ function showBridgeTab(t) {
   document.querySelectorAll('.btab-panel').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== t));
 }
 
+function deeperBlock(row) {
+  const deeper = BLEngine.deeper(App.board, row);
+  if (!deeper.length) return '';
+  return `<div class="explain-note"><h4>Still stuck? Go one level deeper</h4><p>This chapter builds on an idea from even earlier. Start here:</p><ul class="sources">${deeper.map(d => sourceLine({ row: d.row, type: d.row.strand === row.strand ? 'vertical' : 'diagonal' })).join('')}</ul></div>`;
+}
+
 function bridgeSteps(row, bridges, j) {
   const subjects = new Set(bridges.map(b => strandInfo(b.row.strand).name));
   const mins = j && j.saved ? `about ${Math.max(15, j.saved)} to ${Math.max(25, j.saved + 5)}` : '15 to 25';
@@ -790,6 +796,7 @@ function renderBridge() {
       <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
       <table class="trans-table"><thead><tr><th></th><th>Maths form</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${deeperBlock(App.row)}
       <p class="muted">Your teacher has been notified so they can follow up.</p>
       <div class="actions"><button class="btn btn-blue" type="button" onclick="playRefresh('${d.verdict}')">&#9654; Watch the refresher one more time</button>
       <button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;

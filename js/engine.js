@@ -85,7 +85,10 @@ const BLEngine = (() => {
         if (h.row.cls < cur.cls) out.push({ row: h.row, via: cur, shared: h.shared });
       });
     }
-    return out.sort((a, b) => a.row.cls - b.row.cls).slice(0, 3);
+    const nearest = out.sort((a, b) => b.row.cls - a.row.cls);
+    const picked = [];
+    nearest.forEach(d => { if (picked.length < 3 && !picked.some(p => p.row.strand === d.row.strand && p.row.cls === d.row.cls)) picked.push(d); });
+    return picked;
   }
 
   function bridgeCount(board, row) { return Math.min(10, neighbours(board, row).length); }
@@ -173,6 +176,7 @@ const BLEngine = (() => {
         working: working.slice(0, 600),
         bridge: (journey.map || []).map(m => `${m[0]}: ${m[1]} → ${m[2]}`).join('; ')
       });
+      if (ai && ai.verdict !== 'ok' && ai.confidence === 'low') return { verdict: kind, misconception: ai.misconception, source: 'ai', answer };
       if (ai && ai.verdict !== 'ok') return { verdict: ai.verdict, misconception: ai.misconception, source: 'ai', answer };
       if (lib) return { verdict: lib.cause, misconception: lib.reason, source: 'library', answer };
     }

@@ -20,6 +20,8 @@ Pick exactly one verdict:
 - "ok": the working is actually correct and the chosen option was a misclick.
 
 Rules:
+- The input includes a hint with the likely cause for the chosen option. Keep that verdict unless the working clearly shows a different cause.
+- Arithmetic done with the wrong operation (for example multiplying instead of dividing) is "maths" when the student wrote the right formula.
 - Judge only the working and the chosen option given. Do not invent marks, grades or history about the student.
 - "misconception" is one short, kind sentence written to the student (max 25 words), naming the exact slip. No blame, no exclamation marks.
 - If the working is too short or unclear to tell, use confidence "low".

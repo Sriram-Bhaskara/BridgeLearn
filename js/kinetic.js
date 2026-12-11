@@ -1,7 +1,7 @@
 const BLKinetic = (() => {
   const WORDS = {
-    physics: { word: 'Physics', core: '#2BFF88', bloom: '#00E676', shift: '#00E5FF', angle: 28, path: 'rise' },
-    chemistry: { word: 'Chemistry', core: '#FFB800', bloom: '#FF8A00', shift: '#FF3D5A', angle: 28, path: 'fall' },
+    physics: { word: 'Physics', fill: '#C2603A', core: '#C14A22', bloom: '#7A2410', shift: '#E8794A', angle: 28, path: 'slide' },
+    chemistry: { word: 'Chemistry', core: '#FFB800', bloom: '#FF8A00', shift: '#FF3D5A', angle: -28, path: 'fall' },
     maths: { word: 'Mathematics', core: '#2962FF', bloom: '#00B0FF', shift: '#B388FF', angle: 24, path: 'sweep' },
     science: { word: 'Science', core: '#2BFF88', bloom: '#00E676', shift: '#00E5FF', angle: 28, path: 'rise' }
   };
@@ -30,6 +30,7 @@ const BLKinetic = (() => {
     const far = Math.hypot(W, H) * 0.9;
     const drift = Math.min(W, 1400) * 0.05;
     const at = (f, d) => [f[0] + ux * d, f[1] + uy * d];
+    if (cfg.path === 'slide') { const f = [0, (lane ?? 0) * H], x = W * 0.5 + Math.min(W, 1400) * 0.55; return { a: [x, f[1]], b: [drift, f[1]], c: [-drift, f[1]], d: [-x, f[1]], dir: -1 }; }
     if (cfg.path === 'rise') { const f = [0, (lane ?? -0.1) * H]; return { a: at(f, -far), b: at(f, -drift), c: at(f, drift), d: at(f, far), dir: 1 }; }
     if (cfg.path === 'fall') { const f = [0, (lane ?? 0.04) * H]; return { a: at(f, far), b: at(f, drift), c: at(f, -drift), d: at(f, -far), dir: -1 }; }
     const f = [0, (lane ?? 0.08) * H];
@@ -92,6 +93,7 @@ const BLKinetic = (() => {
     w.style.setProperty('--core', cfg.core);
     w.style.setProperty('--bloom', cfg.bloom);
     w.style.setProperty('--shift', cfg.shift);
+    if (cfg.fill) w.style.setProperty('--fill', cfg.fill);
     const letters = [...cfg.word].map(ch => `<span class="kt-l">${ch}</span>`).join('');
     w.innerHTML = `<span class="kt-ghost kt-g1">${cfg.word}</span><span class="kt-ghost kt-g2">${cfg.word}</span><span class="kt-text">${letters}</span><span class="kt-acc"></span>`;
     return w;
@@ -142,7 +144,7 @@ const BLKinetic = (() => {
   return {
     play,
     stop,
-    login: () => play(['physics', 'chemistry', 'maths'], { dur: 1500, gap: 480, lanes: [-0.24, 0.02, 0.27] }),
+    login: () => play(['physics', 'chemistry', 'maths'], { dur: 1100, gap: 850 }),
     subject: id => play([id])
   };
 })();

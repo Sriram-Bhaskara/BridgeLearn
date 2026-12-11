@@ -7,7 +7,7 @@ window.BL_CLUSTERS = {
     concept: 'direct-proportion',
     lesson: 'cluster-proportion',
     members: [
-      { strand: 'maths', chapter: 'Straight Lines', formula: 'y = m × x', k: 'the slope', example: 'A line with slope 5: at x = 2, y = 10', new: 'Point–slope form, angle between lines' },
+      { strand: 'maths', chapter: 'Straight Lines', names: { ICSE: 'Straight Lines' }, formula: 'y = m × x', k: 'the slope', example: 'A line with slope 5: at x = 2, y = 10', new: 'Point–slope form, angle between lines' },
       { strand: 'physics', chapter: 'Laws of Motion', formula: 'F = m × a', k: 'the mass', example: 'Push a 5 kg trolley at 2 m/s²: it takes 10 N', new: 'Forces as vectors, free-body diagrams' },
       { strand: 'chemistry', chapter: 'Some Basic Concepts of Chemistry', formula: 'n = M × V', k: 'the molarity', example: '2 L of a 5 mol/L solution holds 10 mol', new: 'The mole itself, dilution' }
     ],
@@ -25,12 +25,46 @@ window.BL_CLUSTERS = {
     concept: 'ratio',
     lesson: 'concept-ratio',
     members: [
-      { strand: 'maths', chapter: 'Probability', formula: 'P = favourable ÷ total', k: 'the parts', example: '1 part out of 4: P = 1/4', new: 'Sample spaces, complementary events' },
-      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction' }
+      { strand: 'maths', chapter: 'Probability', names: { ICSE: 'Statistics and Probability' }, formula: 'P = favourable ÷ total', k: 'the parts', example: '1 part out of 4: P = 1/4', new: 'Sample spaces, complementary events' },
+      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', names: { ICSE: 'Mole Concept and Stoichiometry' }, formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction' }
     ],
     checks: [
       { strand: 'maths', t: 'A bag has 3 red and 1 blue ball. Chance of blue?', o: [['1/4', 'ok'], ['1/3', 'maths'], ['3/4, red is more', 'idea']] },
       { strand: 'chemistry', t: '2H₂ + O₂ → 2H₂O. How many mol of O₂ react with 6 mol of H₂?', o: [['12 mol', 'maths'], ['3 mol', 'ok'], ['6 mol, the same amount', 'idea']] }
+    ]
+  },
+  rate: {
+    title: 'Rate of change',
+    cls: 12,
+    core: 'rate = change ÷ change',
+    idea: 'How much one quantity changes for each step of another.',
+    concept: 'slope-rate',
+    members: [
+      { strand: 'maths', chapter: 'Applications of Derivatives', formula: 'm = Δy ÷ Δx', k: 'the slope', example: 'y rises 6 while x rises 2: the slope is 3', new: 'The derivative: the slope at a single point' },
+      { strand: 'physics', chapter: 'Motion in a Straight Line', formula: 'v = Δx ÷ Δt', k: 'the velocity', example: '20 m in 4 s: v = 5 m/s', new: 'Instantaneous velocity and acceleration' },
+      { strand: 'chemistry', chapter: 'Chemical Kinetics', formula: 'rate = Δ[R] ÷ Δt', k: 'the reaction rate', example: 'Concentration falls 0.6 mol/L in 3 s: rate = 0.2 mol/L/s', new: 'Rate laws and order of reaction' }
+    ],
+    checks: [
+      { strand: 'maths', t: 'A line rises 12 while x goes across 3. What is its slope?', o: [['36', 'maths'], ['4', 'ok'], ['12, the rise', 'idea']] },
+      { strand: 'physics', t: 'A car covers 150 m in 10 s at a steady speed. What is its velocity?', o: [['15 m/s', 'ok'], ['1500 m/s', 'maths'], ['150 m/s, the distance', 'idea']] },
+      { strand: 'chemistry', t: 'A reactant falls from 0.8 to 0.2 mol/L in 3 s. What is the average rate?', o: [['1.8 mol/L/s', 'maths'], ['0.2 mol/L/s', 'ok'], ['0.6 mol/L, the fall', 'idea']] }
+    ]
+  },
+  conservation: {
+    title: 'Balance and conservation',
+    cls: 9,
+    core: 'in = out',
+    idea: 'What goes in equals what comes out. Nothing is lost.',
+    concept: 'balance',
+    members: [
+      { strand: 'maths', chapter: 'Linear Equations in Two Variables', names: { ICSE: 'Algebra: Expansions, Factorisation, Simultaneous Linear Equations, Indices, Logarithms' }, formula: 'LHS = RHS', k: 'the balance point', example: '2x + 3 = 11: take 3 from both sides, x = 4', new: 'Two unknowns, solved together' },
+      { strand: 'physics', chapter: 'Work and Energy', names: { ICSE: 'Heat and Energy' }, formula: 'energy in = energy out', k: 'the total energy', example: 'A ball loses 40 J of height energy and gains 40 J of movement energy', new: 'Work, power and the work-energy theorem' },
+      { strand: 'chemistry', chapter: 'Atoms and Molecules', names: { ICSE: 'Chemical Changes and Reactions' }, formula: 'mass in = mass out', k: 'the total mass', example: '4 g of H₂ + 32 g of O₂ makes 36 g of water', new: 'Writing and balancing equations' }
+    ],
+    checks: [
+      { strand: 'maths', t: '2x + 3 = 11. What is x?', o: [['14', 'maths'], ['4', 'ok'], ['11, the right side', 'idea']] },
+      { strand: 'physics', t: 'A ball falls with no friction and loses 40 J of height energy. How much movement energy does it gain?', o: [['80 J', 'maths'], ['0 J, it lost energy', 'idea'], ['40 J', 'ok']] },
+      { strand: 'chemistry', t: '4 g of hydrogen burns completely with 32 g of oxygen. What mass of water forms?', o: [['28 g', 'maths'], ['36 g', 'ok'], ['32 g, only the oxygen counts', 'idea']] }
     ]
   }
 };

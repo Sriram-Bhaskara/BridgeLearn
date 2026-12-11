@@ -19,29 +19,46 @@
   <header class="topbar">
     <button class="brand" type="button" onclick="goHome()" aria-label="BridgeLearn home"><img src="assets/icon.svg" alt=""><b>bridge<span>learn</span></b></button>
     <div class="topbar-right">
-      <span id="sync-pill" class="sync-pill on" role="status">● Local mode</span>
-      <span id="user-pill" class="user-pill hidden"></span>
-      <button class="a11y-btn" id="btn-access" type="button" onclick="toggleAccess()" aria-expanded="false" aria-controls="access-panel">Settings</button>
+      <div id="nav-out" class="nav-group">
+        <button class="a11y-btn" type="button" onclick="openAuth('login')">Log in</button>
+        <button class="btn btn-blue nav-cta" type="button" onclick="openAuth('signup')">Get started</button>
+      </div>
+      <div id="nav-in" class="nav-group hidden">
+        <div class="store-wrap">
+          <span id="sync-pill" class="sync-pill on" role="status"></span>
+          <button id="sync-info" class="info-btn" type="button" aria-label="What does this mean?" aria-expanded="false" aria-controls="sync-tip" onclick="toggleSyncTip(event)">i</button>
+          <div id="sync-tip" class="popover tip hidden" role="tooltip"></div>
+        </div>
+        <span id="user-pill" class="user-pill"></span>
+        <span id="nav-switch" class="nav-switch">
+          <label class="sr-only" for="nav-board">Board</label><select id="nav-board" onchange="navSwitch('board', this.value)"></select>
+          <label class="sr-only" for="nav-class">Class</label><select id="nav-class" onchange="navSwitch('cls', this.value)"></select>
+        </span>
+      </div>
+      <div class="settings-wrap">
+        <button class="a11y-btn" id="btn-access" type="button" onclick="toggleAccess(event)" aria-haspopup="dialog" aria-expanded="false" aria-controls="access-panel">⚙<span class="lbl"> Settings</span></button>
+        <div id="access-panel" class="popover access-panel hidden" role="dialog" aria-label="Settings">
+          <div class="set-row"><span class="set-label">Text size</span>
+            <div class="seg" role="group" aria-label="Text size">
+              <button type="button" class="seg-btn" data-scale="0.9" aria-pressed="false" onclick="accessAction('scale', 0.9)">A−</button>
+              <button type="button" class="seg-btn" data-scale="1" aria-pressed="true" onclick="accessAction('scale', 1)">A</button>
+              <button type="button" class="seg-btn" data-scale="1.18" aria-pressed="false" onclick="accessAction('scale', 1.18)">A+</button>
+            </div>
+          </div>
+          <div class="set-row"><span class="set-label" id="lbl-voice">Read aloud</span>
+            <button type="button" id="acc-voice" class="switch" role="switch" aria-checked="false" aria-labelledby="lbl-voice" onclick="accessAction('voice-toggle')"><span class="sw-state">OFF</span></button></div>
+          <div class="set-row"><span class="set-label" id="lbl-voicepick">Voice</span>
+            <select id="acc-voice-select" aria-labelledby="lbl-voicepick" onchange="accessAction('voice-pick', this.value)"></select></div>
+          <p id="acc-tts-note" class="set-note hidden">Read aloud isn’t available in this browser. You can still follow along with the captions.</p>
+          <div class="set-row"><span class="set-label" id="lbl-audio">Sound effects</span>
+            <button type="button" id="acc-audio" class="switch" role="switch" aria-checked="true" aria-labelledby="lbl-audio" onclick="accessAction('audio')"><span class="sw-state">ON</span></button></div>
+          <div class="set-row"><span class="set-label" id="lbl-contrast">High contrast</span>
+            <button type="button" id="acc-contrast" class="switch" role="switch" aria-checked="false" aria-labelledby="lbl-contrast" onclick="accessAction('contrast')"><span class="sw-state">OFF</span></button></div>
+        </div>
+      </div>
       <button class="a11y-btn hidden" id="btn-logout" type="button" onclick="logout()">Log out</button>
     </div>
   </header>
-
-  <div id="access-panel" class="access-panel hidden" role="region" aria-label="Accessibility settings">
-    <div class="acc-group">
-      <span class="acc-label">Text</span>
-      <button class="a11y-btn" type="button" onclick="accessAction('scale', 0.9)">A−</button>
-      <button class="a11y-btn" type="button" onclick="accessAction('scale', 1)">A</button>
-      <button class="a11y-btn" type="button" onclick="accessAction('scale', 1.18)">A+</button>
-    </div>
-    <div class="acc-group">
-      <button class="a11y-btn" id="acc-voice" type="button" aria-pressed="false" onclick="accessAction('voice-toggle')">Read aloud</button>
-      <button class="a11y-btn" id="acc-audio" type="button" aria-pressed="true" onclick="accessAction('audio')">Sound effects</button>
-      <button class="a11y-btn" type="button" onclick="accessAction('voice')">Change voice</button>
-    </div>
-    <div class="acc-group">
-      <button class="a11y-btn" id="acc-contrast" type="button" aria-pressed="false" onclick="accessAction('contrast')">High contrast</button>
-    </div>
-  </div>
 
   <main class="container">
     <section id="view-welcome" class="view">
@@ -57,7 +74,7 @@
         <div class="hero-lines" aria-hidden="true">
           <span style="--c:#8FA8FF">maths · y = k × x</span>
           <span style="--c:#FF9A3D">physics · F = m × a</span>
-          <span style="--c:#FF5FD2">chemistry · n = M × V</span>
+          <span style="--c:#FF5FD2">chemistry · n = m / M</span>
         </div>
       </div>
     </section>
@@ -81,12 +98,18 @@
           <label class="student-only">Class<select id="auth-class"></select></label>
         </div>
         <label class="signup-only">School<input id="auth-school" autocomplete="organization"></label>
-        <label class="signup-only"><span id="auth-code-label">Class code <span class="muted">(ask your teacher, optional)</span></span><input id="auth-code" autocomplete="off"></label>
+        <label class="signup-only student-only">Class code <span class="muted">(optional, ask your teacher)</span><input id="auth-code" autocomplete="off"></label>
         <label class="signup-only teacher-only hidden">Teacher key <span class="muted">(from your school admin)</span><input id="auth-teacher-key" autocomplete="off"></label>
         <div class="signup-only"><span class="label">Avatar</span><div id="auth-avatars" class="avatar-grid"></div></div>
         <p id="auth-error" class="error" role="alert"></p>
         <button class="btn btn-blue wide" id="auth-submit" type="submit">Create account</button>
-        <p class="muted small">Demo accounts (password <b>demo123</b>): student@bridgelearn.app · teacher@bridgelearn.app</p>
+        <div class="login-only demo-box">
+          <p class="muted small">Just want to look around? One click, no typing.</p>
+          <div class="actions">
+            <button class="btn" type="button" onclick="demoLogin('student')">Try Student Demo</button>
+            <button class="btn" type="button" onclick="demoLogin('teacher')">Try Teacher Demo</button>
+          </div>
+        </div>
         <p class="muted small">We store your name, board, class, school and what you do in BridgeLearn. We never import marks from school.</p>
       </form>
     </section>
@@ -94,10 +117,6 @@
     <section id="view-home" class="view hidden">
       <div class="home-head">
         <h2 id="home-greeting" tabindex="-1">Pick a chapter</h2>
-        <div class="pickers">
-          <label>Board <select id="home-board" onchange="changeBoard(this.value)"></select></label>
-          <label>Class <select id="home-class" onchange="changeClass(this.value)"></select></label>
-        </div>
       </div>
       <div id="home-guest"></div>
       <div id="home-stats" class="home-stats"></div>
@@ -118,6 +137,11 @@
         <h2 id="lesson-title" tabindex="-1">Lesson</h2>
       </div>
       <div id="lesson-wrap" class="lesson-wrap">
+      <ol id="lesson-stages" class="lesson-stages hidden" aria-label="Lesson stages">
+        <li data-n="1"><span>1</span>What you already know</li>
+        <li data-n="2"><span>2</span>The bridge</li>
+        <li data-n="3"><span>3</span>What’s actually new</li>
+      </ol>
       <div id="lesson-stage" class="lesson-stage">
         <canvas id="lesson-canvas" aria-label="Animated lesson"></canvas>
         <div id="lesson-tutor" class="lesson-tutor" aria-hidden="true"></div>
@@ -141,6 +165,7 @@
 
     <section id="view-cluster" class="view hidden">
       <div class="bridge-head"><button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button><div><span class="chip">Concept cluster</span><h2>One lesson, three syllabi</h2></div></div>
+      <div id="cluster-tabs" class="view-toggle" role="tablist" aria-label="Compare"></div>
       <div id="cluster-body"></div>
     </section>
 

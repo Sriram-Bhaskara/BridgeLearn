@@ -30,7 +30,29 @@ const strandInfo = s => (window.BL_STRANDS || {})[s] || { name: s, color: '#D4FF
 const TRANSIENT = new Set(['view-lesson', 'view-game']);
 let restoringRoute = false;
 
+const SIGNED_IN_VIEWS = ['view-home', 'view-bridge', 'view-lesson', 'view-game', 'view-cluster', 'view-teacher'];
+
+function guardView(id) {
+  if (SIGNED_IN_VIEWS.includes(id) && !currentUserProfile) return 'view-welcome';
+  if (id === 'view-bridge' && !App.row) return 'home';
+  if (id === 'view-cluster' && !(App.cluster && window.BL_CLUSTERS[App.cluster])) return 'home';
+  if (id === 'view-lesson' && !App.lessonActive) return 'home';
+  return id;
+}
+
+function routeFromHash() {
+  const [k, id] = location.hash.replace(/^#/, '').split('/');
+  if (k === 'chapter' && id) { const row = decodeURIComponent(id); return { v: 'view-bridge', row, board: row.split('-')[0].toUpperCase(), st: 'alert', stage: 'q' }; }
+  if (k === 'cluster' && id) return { v: 'view-cluster', cluster: id };
+  if (k === 'auth') return { v: 'view-auth', auth: 'signup' };
+  return null;
+}
+
 function switchView(id) {
+  const g = guardView(id);
+  if (g === 'home') return goHome();
+  id = g;
+  if (id !== 'view-lesson') App.lessonActive = false;
   VIEWS.forEach(v => { const n = $(v); if (n) n.classList.toggle('hidden', v !== id); });
   if (id !== 'view-lesson') {
     BLLesson.stop();
@@ -111,13 +133,13 @@ function applyRoute(r) {
 
 window.addEventListener('popstate', e => applyRoute(e.state));
 
-function toast(msg) {
+function toast(msg, ms) {
   const t = $('toast');
   if (!t) return;
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+  toast.timer = setTimeout(() => t.classList.remove('show'), ms || 2600);
 }
 
 function renderSyncPill() {
@@ -125,17 +147,53 @@ function renderSyncPill() {
   const pill = $('sync-pill');
   if (!pill) return;
   const guest = currentUserProfile && currentUserProfile.isGuest;
-  const label = guest ? 'Guest · not saved' : !s.online ? 'Offline · saved on device' : s.mode === 'supabase' ? (s.pending ? `Syncing ${s.pending}…` : 'Synced') : 'Saved';
-  pill.innerHTML = `<span class="sp-dot"></span><span class="sp-text">${label}</span>`;
-  pill.className = `sync-pill ${guest ? 'busy' : !s.online ? 'off' : s.pending ? 'busy' : 'on'}`;
+  const cloud = s.mode === 'supabase';
+  let label, tip, cls;
+  if (guest) {
+    label = 'Guest · not saved'; cls = 'busy';
+    tip = 'You are exploring as a guest, so nothing is stored. Create a free account to keep your progress.';
+  } else if (!s.online) {
+    label = 'Offline · saved on device'; cls = 'off';
+    tip = cloud ? 'You are offline. Your work is saved in this browser and will sync to your account when you reconnect.' : 'You are offline. Everything is saved in this browser on this device.';
+  } else if (cloud) {
+    label = s.pending ? `Syncing ${s.pending}…` : 'Synced to your account'; cls = s.pending ? 'busy' : 'on';
+    tip = 'Your progress is saved on this device and backed up to your account, so it follows you to other devices.';
+  } else {
+    label = 'Saved on this device'; cls = 'on';
+    tip = 'Your progress is stored in this browser only. It will not appear on another device, and clearing your browser data removes it. Teachers on other devices cannot see it yet.';
+  }
+  pill.innerHTML = `<span class="sp-dot"></span><span class="sp-text">${esc(label)}</span>`;
+  pill.className = `sync-pill ${cls}`;
   pill.title = label;
+  const t = $('sync-tip');
+  if (t) t.innerHTML = `<b>${esc(label)}</b><span>${esc(tip)}</span>`;
+}
+
+function renderNavSwitch() {
+  const bsel = $('nav-board'), csel = $('nav-class');
+  if (!bsel || !csel) return;
+  if (!bsel.options.length) BLEngine.boards().forEach(b => bsel.add(new Option(b, b)));
+  if (!csel.options.length) for (let c = 1; c <= 12; c++) csel.add(new Option(`Class ${c}`, c));
+  bsel.value = App.board;
+  csel.value = String(App.cls);
+}
+
+function navSwitch(kind, v) {
+  if (kind === 'board') changeBoard(v); else changeClass(v);
+  goHome();
 }
 
 function renderHeader() {
   const p = currentUserProfile;
-  $('user-pill').classList.toggle('hidden', !p);
+  $('nav-out').classList.toggle('hidden', !!p);
+  $('nav-in').classList.toggle('hidden', !p);
   $('btn-logout').classList.toggle('hidden', !p);
-  if (p) $('user-pill').textContent = `${p.avatar || '😎'} ${p.isGuest ? 'Guest' : p.name} · ${p.role === 'teacher' ? `Teacher · ${p.classCode || ''}` : `${p.board} Class ${p.cls}`}`;
+  if (p) {
+    const teacher = p.role === 'teacher';
+    $('user-pill').textContent = `${p.avatar || '😎'} ${p.isGuest ? 'Guest' : p.name} · ${teacher ? `Teacher · ${p.classCode || ''}` : `${p.board} · Class ${p.cls}`}`;
+    $('nav-switch').classList.toggle('hidden', teacher);
+    if (!teacher) renderNavSwitch();
+  }
   renderSyncPill();
 }
 
@@ -160,7 +218,7 @@ function renderAuth() {
   document.querySelectorAll('.signup-only').forEach(n => n.classList.toggle('hidden', !signup));
   document.querySelectorAll('.student-only').forEach(n => n.classList.toggle('hidden', !signup || App.authRole !== 'student'));
   document.querySelectorAll('.teacher-only').forEach(n => n.classList.toggle('hidden', !signup || App.authRole !== 'teacher'));
-  $('auth-code-label').innerHTML = App.authRole === 'teacher' ? 'Your class code <span class="muted">(make one up, e.g. 11B-RAO; students type it to join)</span>' : 'Class code <span class="muted">(ask your teacher; optional)</span>';
+  document.querySelectorAll('.login-only').forEach(n => n.classList.toggle('hidden', signup));
   $('auth-password').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
   $('auth-role-student').classList.toggle('active', App.authRole === 'student');
   $('auth-role-teacher').classList.toggle('active', App.authRole === 'teacher');
@@ -185,6 +243,21 @@ function renderAuth() {
   });
 }
 
+function newClassCode() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return `T-${c}`;
+}
+
+async function demoLogin(role) {
+  $('auth-error').textContent = '';
+  $('auth-email').value = `${role}@bridgelearn.app`;
+  $('auth-password').value = 'demo123';
+  try { startSession(await BLDB.login(`${role}@bridgelearn.app`, 'demo123')); }
+  catch (e) { $('auth-error').textContent = e.message || 'The demo account could not be opened.'; }
+}
+
 function setAuthRole(role) { App.authRole = role; renderAuth(); }
 
 async function submitAuth(ev) {
@@ -203,11 +276,11 @@ async function submitAuth(ev) {
         board: $('auth-board').value,
         cls: $('auth-class').value,
         school: $('auth-school').value,
-        classCode: $('auth-code').value,
+        classCode: App.authRole === 'teacher' ? newClassCode() : $('auth-code').value,
         teacherKey: $('auth-teacher-key').value,
         avatar: App.avatar
       });
-      toast('Account created.');
+      toast(App.authRole === 'teacher' ? `Account created. Your class code is ${profile.classCode}. Share it with your students.` : 'Account created.', App.authRole === 'teacher' ? 8000 : undefined);
     } else {
       profile = await BLDB.login($('auth-email').value, $('auth-password').value);
     }
@@ -243,55 +316,45 @@ async function logout() {
 function renderHome() {
   const p = currentUserProfile;
   $('home-greeting').textContent = p.isGuest ? 'hey there. what are we learning today?' : `hey ${p.name.split(' ')[0]}. what are we learning today?`;
-  const bsel = $('home-board');
-  if (!bsel.options.length) BLEngine.boards().forEach(b => bsel.add(new Option(b, b)));
-  bsel.value = App.board;
-  const csel = $('home-class');
-  csel.innerHTML = '';
   const loaded = new Set(BLEngine.classesWithChapters(App.board));
-  for (let c = 1; c <= 12; c++) {
-    const opt = new Option(loaded.has(c) ? `Class ${c}` : `Class ${c} · coming soon`, c);
-    if (!loaded.has(c) && c !== App.cls) opt.disabled = true;
-    csel.add(opt);
-  }
-  csel.value = String(App.cls);
   $('home-guest').innerHTML = guestNudge('You’re exploring as a guest. Nothing you do here is saved.');
 
   const tabs = $('home-tabs');
   tabs.innerHTML = '';
-  const visibleStrands = Object.entries(window.BL_STRANDS).filter(([key]) => BLEngine.chapters(App.board, App.cls, key).length > 0);
-  if (visibleStrands.length && !visibleStrands.some(([k]) => k === App.strand)) App.strand = visibleStrands[0][0];
-  visibleStrands.forEach(([key, s]) => {
-    const n = BLEngine.chapters(App.board, App.cls, key).length;
+  const subjects = subjectTabs(App.board, App.cls);
+  if (subjects.length && !subjects.some(t => t.id === App.strand)) App.strand = subjects[0].id;
+  const activeTab = subjects.find(t => t.id === App.strand) || null;
+  subjects.forEach(t => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `strand-tab ${App.strand === key ? 'active' : ''}`;
-    b.setAttribute('aria-pressed', App.strand === key);
-    b.style.setProperty('--c', s.color);
-    b.innerHTML = `${s.icon} ${esc(s.name)} <span class="count">${n}</span>`;
-    b.onclick = () => { App.strand = key; renderHome(); };
+    b.className = `strand-tab ${App.strand === t.id ? 'active' : ''}`;
+    b.setAttribute('aria-pressed', App.strand === t.id);
+    b.style.setProperty('--c', t.color);
+    b.innerHTML = `${t.icon} ${esc(t.name)} <span class="count">${t.rows.length}</span>`;
+    b.onclick = () => { App.strand = t.id; renderHome(); };
     tabs.appendChild(b);
   });
 
   const progress = BLDB.getProgress(p);
   const grid = $('home-chapters');
   grid.innerHTML = '';
-  const list = BLEngine.chapters(App.board, App.cls, App.strand);
+  const list = activeTab ? activeTab.rows : [];
   if (!list.length) {
     grid.innerHTML = loaded.has(App.cls)
-      ? `<div class="empty"><p class="t">No ${esc(strandInfo(App.strand).name)} chapters in ${esc(App.board)} Class ${App.cls}.</p><p class="muted">Try another subject tab above.</p></div>`
+      ? `<div class="empty"><p class="t">No chapters in ${esc(App.board)} Class ${App.cls}.</p><p class="muted">Try another subject tab above.</p></div>`
       : `<div class="empty"><p class="t">Class ${App.cls} is coming soon.</p><p class="muted">We’re still adding the ${esc(App.board)} chapters for this class. Pick another class above to explore for now.</p></div>`;
   }
   list.forEach(row => {
     const n = BLEngine.bridgeCount(App.board, row);
     const st = progress[row.id] && progress[row.id].status;
-    const s = strandInfo(row.strand);
+    const s = activeTab && activeTab.strands.length > 1 ? activeTab : strandInfo(row.strand);
+    const badge = row.area || (activeTab && activeTab.strands.length > 1 ? strandInfo(row.strand).name : '');
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'chapter-card';
     card.style.setProperty('--c', s.color);
     card.innerHTML = `
-      <span class="chip" style="background:${s.soft};color:${s.color}">${esc(row.subject)}</span>
+      <span class="chip-row"><span class="chip" style="background:${s.soft};color:${s.color}">${esc(row.subject)}</span>${badge ? `<span class="chip badge-area">${esc(badge)}</span>` : ''}</span>
       <span class="ch-title">${esc(row.chapter)}</span>
       <span class="ch-f">${esc(row.f || '')}</span>
       <span class="ch-foot">
@@ -305,7 +368,7 @@ function renderHome() {
 
   const cl = $('home-clusters');
   cl.innerHTML = '';
-  const clusters = Object.entries(window.BL_CLUSTERS || {}).filter(([, c]) => c.cls <= App.cls && c.cls >= App.cls - 2);
+  const clusters = Object.entries(window.BL_CLUSTERS || {}).filter(([, c]) => Math.abs(c.cls - App.cls) <= 2);
   $('home-clusters-title').classList.toggle('hidden', !clusters.length);
   clusters.forEach(([id, c]) => {
     const b = document.createElement('button');
@@ -323,6 +386,16 @@ function renderHome() {
     <span class="stat"><b>${count('skipped') + count('remembered')}</b> skipped ahead</span>
     <span class="stat"><b>${count('refreshed')}</b> refreshed</span>
     <span class="stat"><b>${count('stuck')}</b> sent to teacher</span>`;
+}
+
+function subjectTabs(board, cls) {
+  const rowsOf = list => list.flatMap(st => BLEngine.chapters(board, cls, st));
+  const make = (id, name, strands, info) => ({ id, name, strands, icon: info.icon, color: info.color, soft: info.soft, rows: rowsOf(strands) });
+  const tabs = [make('maths', 'Mathematics', ['maths'], strandInfo('maths'))];
+  if (cls <= 5) tabs.push(make('science', 'EVS / Science', ['science'], strandInfo('science')));
+  else if (board === 'CBSE' && cls <= 10) tabs.push(make('science', 'Science', ['physics', 'chemistry'], strandInfo('science')));
+  else tabs.push(make('physics', 'Physics', ['physics'], strandInfo('physics')), make('chemistry', 'Chemistry', ['chemistry'], strandInfo('chemistry')));
+  return tabs.filter(t => t.rows.length);
 }
 
 function statusLabel(st) {
@@ -345,10 +418,46 @@ function changeClass(v) {
   renderHome();
 }
 
+function synthJourney(row, bridges) {
+  if (!bridges.length) return null;
+  const order = [...bridges.flatMap(b => b.shared), ...(row.concepts || [])];
+  const cid = order.find(c => (BL_CONCEPTS[c] || {}).bank && (window.BL_BANKS || {})[BL_CONCEPTS[c].bank]);
+  if (!cid) return null;
+  const concept = BL_CONCEPTS[cid], bank = BL_BANKS[concept.bank];
+  const src = bridges.find(b => b.shared.includes(cid)) || bridges[0];
+  const place = `Class ${src.row.cls} ${strandInfo(src.row.strand).name}, “${src.row.chapter}”`;
+  const pool = [...shuffled(bank.easy || []), ...shuffled(bank.medium || []), ...shuffled(bank.hard || [])];
+  if (pool.length < 5) return null;
+  const build = (item, retry) => ({
+    t: item.q,
+    o: shuffled([[item.a, 'ok'], ...item.o.filter(x => x !== item.a).slice(0, 2).map((x, i) => [x, i ? 'idea' : 'maths'])]).concat([[retry ? 'Still not sure' : "I don't remember this", 'gone']])
+  });
+  const rows = BLEngine.translationRows(row, bridges, null);
+  const a1 = asOf(cid, src.row.strand), a2 = asOf(cid, row.strand);
+  return {
+    title: row.chapter,
+    concept: cid,
+    synthetic: true,
+    lead: `${row.chapter} reuses ${concept.name.toLowerCase()} from ${place}. ${concept.idea}`,
+    map: rows.map(r => [r.label, r.from, r.to]),
+    q: build(pool[0]), q2: build(pool[1]), q3: build(pool[2]),
+    r: build(pool[3], true), r2: build(pool[4], true),
+    lab: { maths: 'the calculation', idea: 'the idea', gone: 'the memory' },
+    fix: {
+      maths: { h: 'You know the idea. A calculation step slipped.', why: `The idea is ${concept.form || concept.name.toLowerCase()}. The slip was in the working, not in what you know.`, steps: [`Start from the shape: ${a2 ? a2.f : concept.form || concept.name}.`, `You used the same shape in ${place}${a1 ? ': ' + a1.f : ''}.`, 'Write what is given, rearrange for the unknown, then calculate and check the units.'] },
+      idea: { h: 'The idea behind it needs a quick refresh.', why: concept.idea, steps: [`${concept.name}: ${concept.idea}`, `Before, in ${place}${a1 ? ': ' + a1.f + ', where ' + a1.t + '. For example: ' + a1.ex + '.' : '.'}`, `Now, in ${row.chapter}${a2 ? ': ' + a2.f + ', where ' + a2.t + '. For example: ' + a2.ex + '.' : ' it is the same idea in new clothes.'}`] },
+      gone: { h: 'You studied this before. It has faded, not vanished.', why: 'You met this in {source}.', steps: [`${concept.name}: ${concept.idea}`, `Look back at ${place}${a1 ? ': ' + a1.ex : ''}.`, `Then try it here${a2 ? ': ' + a2.ex : ': ' + (row.f || row.chapter)}.`] }
+    },
+    next: fallbackNext(row),
+    saved: 15,
+    bank: concept.bank
+  };
+}
+
 function setChapter(row) {
   App.row = row;
-  App.journey = BLEngine.journeyFor(row);
   App.bridges = BLEngine.findBridges(App.board, row, 50);
+  App.journey = BLEngine.journeyFor(row) || synthJourney(row, App.bridges);
   App.state = 'alert';
   App.stage = 'q';
   App.diag = null;
@@ -366,7 +475,7 @@ function openChapter(id) {
   switchView('view-bridge');
 }
 
-const STEP_OF = { alert: 'alert', check: 'check', ok: 'done', newpart: 'done', diagnosis: 'refresh', practice: 'practice', retry: 'retry', retrymiss: 'retry', hint: 'hint', retry2: 'retry2', explain: 'explain', stuck: 'explain', plain: 'practice' };
+const STEP_OF = { kit: 'alert', alert: 'alert', check: 'check', ok: 'done', newpart: 'done', diagnosis: 'refresh', practice: 'practice', retry: 'retry', retrymiss: 'retry', hint: 'hint', retry2: 'retry2', explain: 'explain', stuck: 'explain', plain: 'practice' };
 
 function stepper() {
   const order = App.journey ? ['alert', 'check', 'refresh', 'practice', 'retry', 'hint', 'retry2', 'done'] : ['alert', 'refresh', 'practice', 'done'];
@@ -401,6 +510,135 @@ function fixSteps(fix) {
   return `<ol class="fix-steps">${fix.steps.map(x => `<li>${esc(x.replace('{source}', sourceName()))}</li>`).join('')}</ol>`;
 }
 
+function asOf(cid, strand) {
+  const a = (window.BL_CONCEPT_AS || {})[cid];
+  if (!a) return null;
+  return a[strand] || (strand === 'science' ? a.physics : null);
+}
+
+function bridgeHub(row, bridges) {
+  const generic = new Set(['rearranging', 'units', 'scientific-notation', 'balance']);
+  const cands = [...new Set([...(row.concepts || []), ...bridges.flatMap(b => b.shared)])].filter(c => {
+    const a = (window.BL_CONCEPT_AS || {})[c];
+    return a && asOf(c, row.strand) && bridges.some(b => b.shared.includes(c) && b.row.strand !== row.strand ? asOf(c, b.row.strand) : false);
+  });
+  const score = c => (generic.has(c) ? 0 : 100) + (row.concepts || []).includes(c) * 50 + new Set(bridges.filter(b => b.shared.includes(c)).map(b => b.row.strand)).size * 10;
+  const cid = cands.sort((x, y) => score(y) - score(x))[0];
+  if (!cid) return '';
+  const concept = BL_CONCEPTS[cid];
+  const picked = [];
+  bridges.filter(b => b.shared.includes(cid)).sort((x, y) => y.row.cls - x.row.cls).forEach(b => {
+    const key = b.row.strand;
+    if (key !== row.strand && !picked.some(p => p.row.strand === key) && asOf(cid, key)) picked.push(b);
+  });
+  const sameStrand = bridges.filter(b => b.shared.includes(cid) && b.row.strand === row.strand).sort((x, y) => y.row.cls - x.row.cls)[0];
+  const cards = [...picked.slice(0, 2).map(b => ({ s: b.row.strand, a: asOf(cid, b.row.strand), tag: `Class ${b.row.cls} · ${strandInfo(b.row.strand).name}`, title: b.row.chapter, here: false }))];
+  if (sameStrand) cards.unshift({ s: row.strand, a: asOf(cid, row.strand), tag: `Class ${sameStrand.row.cls} · ${strandInfo(row.strand).name}`, title: sameStrand.row.chapter, here: false });
+  cards.push({ s: row.strand, a: asOf(cid, row.strand), tag: `Class ${row.cls} · ${strandInfo(row.strand).name}`, title: row.chapter, here: true });
+  const n = cards.length;
+  const xs = n === 4 ? [112, 337, 562, 787] : n === 3 ? [150, 450, 750] : [225, 675];
+  const key = (window.BL_CONCEPT_AS[cid].maths || {}).f;
+  return `<div class="cluster-hub bridge-hub">
+    <p class="bh-title">The bridge, in one picture</p>
+    <div class="hub-core"><span class="k">The idea you already know · ${esc(concept.name)}</span><span class="f">${esc(key && cid !== 'rearranging' ? key : concept.form)}</span><span class="s">${esc(concept.idea)}</span></div>
+    <svg class="hub-lines" viewBox="0 0 900 90" preserveAspectRatio="none" aria-hidden="true">
+      ${cards.map((c, i) => `<path d="M450 0 C450 50 ${xs[i]} 40 ${xs[i]} 90" stroke="${strandInfo(c.s).color}" />`).join('')}
+    </svg>
+    <div class="hub-members" style="--cols:${n}">${cards.map(c => `<div class="hub-card ${c.here ? 'hub-here' : ''}" style="--c:${strandInfo(c.s).color}">
+      <span class="k">${c.here ? '📍 You are here · ' : ''}${esc(c.tag)}</span>
+      <span class="ttl">${esc(c.title)}</span>
+      <span class="f">${esc(c.a.f)}</span>
+      <span class="t">${esc(c.a.t)}</span>
+      <span class="ex">${esc(c.a.ex)}</span>
+    </div>`).join('')}</div>
+  </div>`;
+}
+
+function bridgeMap(row, bridges) {
+  const list = bridges.slice(0, 8);
+  if (!list.length) return '';
+  const lanes = [];
+  [...list.map(b => b.row.strand), row.strand].forEach(x => { if (!lanes.includes(x)) lanes.push(x); });
+  const classes = [...new Set(list.map(b => b.row.cls))].sort((a, b) => a - b);
+  const cols = classes.length + 1;
+  const colW = 150, laneH = 120, padL = 70, padT = 34;
+  const W = padL + cols * colW, H = padT + lanes.length * laneH + 8;
+  const cx = c => padL + (c === 'target' ? classes.length : classes.indexOf(c)) * colW + colW / 2;
+  const cy = st => padT + lanes.indexOf(st) * laneH + laneH / 2;
+  const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+  const used = {};
+  const nodes = list.map(b => {
+    const k = b.row.cls + '|' + b.row.strand;
+    const off = used[k] = (used[k] || 0) + 1;
+    return { b, x: cx(b.row.cls), y: cy(b.row.strand) + (off - 1) * 46 - 18 };
+  });
+  const tx = cx('target'), ty = cy(row.strand) - 18;
+  const col = st => strandInfo(st).color;
+  let svg = `<svg class="bmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of earlier chapters that connect to ${esc(row.chapter)}">`;
+  lanes.forEach(st => {
+    const y = cy(st);
+    svg += `<rect x="0" y="${y - laneH / 2 + 4}" width="${W}" height="${laneH - 8}" rx="10" fill="${col(st)}" opacity="0.07"/><text x="10" y="${y + 4}" font-size="12" font-weight="700" fill="${col(st)}">${esc(strandInfo(st).name)}</text>`;
+  });
+  classes.forEach(c => { svg += `<text x="${cx(c)}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${c}</text>`; });
+  svg += `<text x="${tx}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${row.cls} · now</text>`;
+  nodes.forEach(n => {
+    const mx = (n.x + tx) / 2;
+    svg += `<path d="M${n.x + 10} ${n.y} C ${mx} ${n.y}, ${mx} ${ty}, ${tx - 14} ${ty}" fill="none" stroke="${col(n.b.row.strand)}" stroke-width="2.5" opacity="0.75"${n.b.type === 'vertical' ? '' : ' stroke-dasharray="6 5"'}/>`;
+  });
+  nodes.forEach(n => {
+    const c = col(n.b.row.strand);
+    svg += `<g><title>Class ${n.b.row.cls} ${esc(strandInfo(n.b.row.strand).name)}: ${esc(n.b.row.chapter)}</title><circle cx="${n.x}" cy="${n.y}" r="10" fill="${c}"/><text x="${n.x}" y="${n.y + 24}" font-size="11" text-anchor="middle" fill="currentColor">${esc(cut(n.b.row.chapter, 22))}</text></g>`;
+  });
+  svg += `<g><circle cx="${tx}" cy="${ty}" r="14" fill="${col(row.strand)}" stroke="#fff" stroke-width="3"/><text x="${tx}" y="${ty + 30}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${esc(cut(row.chapter, 22))}</text></g></svg>`;
+  return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}<p class="muted small">Each dot is an earlier chapter that uses the same idea. Lines run into the chapter you opened.</p></div>`;
+}
+
+function kitData() {
+  const row = App.row, j = App.journey;
+  const cons = (row.concepts || []).map(c => BL_CONCEPTS[c]).filter(Boolean);
+  const bank = BLEngine.bankFor(row, j);
+  const seen = new Set();
+  const earlier = App.bridges.filter(b => !seen.has(b.row.id) && seen.add(b.row.id)).slice(0, 6);
+  const notes = [];
+  notes.push({ h: 'What this chapter is about', items: [row.f ? `Key formula or notation: ${row.f}` : `${row.chapter} (${row.subject}, Class ${row.cls})`, ...cons.map(c => `${c.name}: ${c.idea}${c.form ? ' (' + c.form + ')' : ''}`)] });
+  if (earlier.length) notes.push({ h: 'You met this before', items: earlier.map(b => `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}${b.row.f ? ' (' + b.row.f + ')' : ''}`) });
+  notes.push({ h: 'What is actually new', items: j ? j.next : fallbackNext(row) });
+  notes.push({ h: 'How to revise', items: ['Read the notes once, then cover them and try the flash cards.', 'Say each answer out loud before you flip the card.', 'Finish with a practice game to lock it in.'] });
+  const cards = [];
+  cons.forEach(c => cards.push({ front: `What is ${c.name.toLowerCase()}?`, back: `${c.idea}${c.form ? '  ' + c.form : ''}` }));
+  if (row.f) cards.push({ front: `Key formula in ${row.chapter}`, back: row.f });
+  earlier.slice(0, 4).forEach(b => cards.push({ front: `Where have you met ${((BL_CONCEPTS[b.shared[0]] || {}).name || 'this idea').toLowerCase()} before?`, back: `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}` }));
+  if (bank) [...(bank.easy || []).slice(0, 3), ...(bank.medium || []).slice(0, 3)].forEach(q => cards.push({ front: q.q, back: `Answer: ${q.a}` }));
+  if (!cards.length) cards.push({ front: `What is the main idea of ${row.chapter}?`, back: 'Write it in one line from your textbook, then check it with your teacher.' });
+  return { notes, cards: cards.slice(0, 12), hasBank: !!bank };
+}
+
+function setKit(t) { App.kitTab = t; renderBridge(); }
+
+function kitPanel() {
+  const k = kitData(), tab = App.kitTab || 'notes';
+  const body = tab === 'notes'
+    ? k.notes.map(n => `<div class="kit-note"><h4>${esc(n.h)}</h4><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')
+    : `<p class="muted small">Tap a card to flip it.</p><div class="flash-deck">${k.cards.map((c, i) => `<div class="flash-card" tabindex="0" onclick="this.classList.toggle('flipped')" onkeydown="if(event.key==='Enter')this.classList.toggle('flipped')"><div class="flash-front"><span class="flash-num">${i + 1}</span>${esc(c.front)}</div><div class="flash-back">${esc(c.back)}</div></div>`).join('')}</div>`;
+  return `<div class="panel kit">
+    <p class="eyebrow">Study kit</p>
+    <h3>${esc(App.row.chapter)}</h3>
+    <div class="view-toggle" role="tablist">
+      <button type="button" class="vt-btn ${tab === 'notes' ? 'active' : ''}" aria-pressed="${tab === 'notes'}" onclick="setKit('notes')">📝 Notes</button>
+      <button type="button" class="vt-btn ${tab === 'cards' ? 'active' : ''}" aria-pressed="${tab === 'cards'}" onclick="setKit('cards')">🃏 Flash cards (${k.cards.length})</button>
+    </div>
+    <div class="kit-body">${body}</div>
+    <div class="actions">
+      ${k.hasBank ? '<button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>' : ''}
+      <button class="btn" type="button" onclick="App.state=\'alert\';renderBridge()">← Back</button>
+      <button class="btn" type="button" onclick="goHome()">Back to chapters</button>
+    </div></div>`;
+}
+
+function kitButton() {
+  return '<button class="btn btn-blue" type="button" onclick="App.kitTab=\'notes\';App.state=\'kit\';renderBridge()">📝 Notes &amp; flash cards</button>';
+}
+
 function renderBridge() {
   const row = App.row, j = App.journey, s = strandInfo(row.strand);
   $('bridge-head').innerHTML = `
@@ -413,25 +651,31 @@ function renderBridge() {
 
   if (st === 'alert') {
     if (!App.bridges.length) {
-      html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier chapter in the ${esc(row.board)} syllabus shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Jump straight in with your textbook.</p>
-        <div class="actions">${nextChapter(row) ? `<button class="btn btn-blue" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
+      html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier chapter in the ${esc(row.board)} syllabus shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Jump straight in with your textbook, or revise the basics with notes and flash cards first.</p>
+        <div class="actions">${kitButton()}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
     } else {
       const shown = App.bridges.slice(0, 4), more = App.bridges.slice(4);
       html += `<div class="panel alert-card">
         <p class="eyebrow">Bridge alert</p>
         <h3>Remember? You already know this.</h3>
         <p class="lead">${esc(j ? j.lead : `This chapter reuses ideas you met earlier: ${App.bridges[0].shared.map(c => (BL_CONCEPTS[c] || {}).name || c).join(', ')}.`)}</p>
+        ${bridgeHub(row, App.bridges)}
+        ${bridgeMap(row, App.bridges)}
         <ul class="sources">${shown.map(sourceLine).join('')}</ul>
         ${more.length ? `<details class="more-bridges"><summary>${more.length} more earlier chapter${more.length === 1 ? '' : 's'} use${more.length === 1 ? 's' : ''} this idea</summary><ul class="sources">${more.map(sourceLine).join('')}</ul></details>` : ''}
         ${translationTable()}
         <div class="actions">
-          ${j ? `<button class="btn btn-green" type="button" onclick="startCheck()">Take the 2-question check →</button>
-                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the quick refresher</button>`
+          ${j ? `<button class="btn btn-green" type="button" onclick="startCheck()">Take the ${j.q3 ? 3 : 2}-question check →</button>
+                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the quick refresher</button>
+                 ${kitButton()}`
               : `<button class="btn btn-green" type="button" onclick="playRefresh(null)">▶ Watch the quick refresher</button>
+                 ${kitButton()}
                  <button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>
                  <button class="btn" type="button" onclick="markRemembered()">I remember this →</button>`}
         </div></div>`;
     }
+  } else if (st === 'kit') {
+    html += kitPanel();
   } else if (st === 'check' || st === 'retry' || st === 'retry2') {
     html += checkForm();
   } else if (st === 'ok' || st === 'newpart') {
@@ -441,7 +685,7 @@ function renderBridge() {
     const why = d.misconception || fix.why.replace('{source}', sourceName());
     html += `<div class="panel diag-card c-${d.verdict}">
       <p class="eyebrow">Diagnosis</p>
-      ${App.partial ? `<p class="muted small">You got ${App.partial} of 2 right. This is about the one that slipped.</p>` : ''}
+      ${App.partial ? `<p class="muted small">You got ${App.partial} of ${App.total || 2} right. This is about the one that slipped.</p>` : ''}
       <h3>${esc(fix.h)}</h3>
       <p class="lead">${esc(why)}</p>
       <p class="badges"><span class="badge">${esc(CAUSE_LABEL[d.verdict])}</span><span class="badge soft">${esc(SOURCE_LABEL[d.source] || d.source)}</span></p>
@@ -475,6 +719,8 @@ function renderBridge() {
     html += `<div class="panel explain-card">
       <p class="eyebrow">Full explanation</p>
       <h3>Here it is, step by step</h3>
+      ${bridgeHub(App.row, App.bridges)}
+      ${d.qText ? `<div class="explain-note"><h4>The question that slipped</h4><p>${esc(d.qText)}</p><p><b>Answer: ${esc(d.right)}</b></p></div>` : ''}
       <div class="explain-note"><h4>${esc(fix.h)}</h4><p>${esc(fix.why.replace('{source}', sourceName()))}</p>
       <ol>${fix.steps.map(s => `<li>${esc(s.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
@@ -513,7 +759,7 @@ function renderBridge() {
 
 function checkForm() {
   const j = App.journey;
-  const keys = App.stage === 'q' ? ['q', 'q2'].filter(k => j[k]) : [App.stage];
+  const keys = App.stage === 'q' ? ['q', 'q2', 'q3'].filter(k => j[k]) : [App.stage];
   const label = App.stage === 'q' ? `Quick check · ${keys.length} question${keys.length > 1 ? 's' : ''}` : App.stage === 'r2' ? 'Last try · 1 question' : 'Retry · 1 question';
   return `<form class="panel" id="check-form" onsubmit="submitCheck(event)" novalidate>
     <p class="eyebrow">${label}</p>
@@ -543,6 +789,7 @@ function newPartPanel() {
     <div class="actions">
       ${nxt ? `<button class="btn btn-blue" type="button" onclick="openChapter('${nxt.id}')">Next: ${esc(nxt.chapter)} →</button>` : ''}
       <button class="btn btn-purple" type="button" onclick="openPractice()">Practise this chapter</button>
+      ${kitButton()}
       <button class="btn" type="button" onclick="goHome()">Back to chapters</button>
     </div></div>`;
 }
@@ -606,7 +853,7 @@ async function submitCheck(ev) {
   const blocks = Array.from(document.querySelectorAll('#check-form .q-block'));
   const picks = blocks.map(b => b.querySelector('input:checked'));
   if (picks.some(p => !p)) {
-    $('check-error').textContent = blocks.length > 1 ? 'Answer both questions first.' : 'Pick an answer first.';
+    $('check-error').textContent = blocks.length > 1 ? 'Answer every question first.' : 'Pick an answer first.';
     const first = blocks[picks.findIndex(p => !p)];
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
@@ -625,6 +872,8 @@ async function submitCheck(ev) {
     if (w) workingUsed = true;
     const d = await BLEngine.diagnose({ journey: j, journeyId: App.row.journey, stage: key, optionIndex: idx, working: w, chapterTitle: App.row.chapter });
     BLDB.recordAttempt(currentUserProfile, { journeyId: App.row.journey, chapterId: App.row.id, stage: key, answer: d.answer, working: w, cause: d.verdict, source: d.source, correct: d.verdict === 'ok' });
+    d.qText = j[key].t;
+    d.right = (j[key].o.find(o => o[1] === 'ok') || [''])[0];
     results.push(d);
   }
   const wrong = results.find(d => d.verdict !== 'ok');
@@ -663,6 +912,7 @@ async function submitCheck(ev) {
   App.diag = wrong;
   App.firstDiag = wrong;
   App.partial = results.filter(d => d.verdict === 'ok').length;
+  App.total = results.length;
   App.state = 'diagnosis';
   renderBridge();
   speak(j.fix[wrong.verdict].h);
@@ -670,6 +920,25 @@ async function submitCheck(ev) {
 
 function shuffled(list) {
   return list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+}
+
+function boardCallout(row, cid) {
+  const other = row.board === 'CBSE' ? 'ICSE' : 'CBSE';
+  const peer = BLEngine.chapters(other, null, null)
+    .filter(r => (r.concepts || []).includes(cid) && r.strand === row.strand && Math.abs(r.cls - row.cls) <= 1)
+    .sort((x, y) => Math.abs(x.cls - row.cls) - Math.abs(y.cls - row.cls))[0];
+  const rows = [[row.board, `Class ${row.cls} · ${row.chapter}`]];
+  if (peer) rows.push([other, `Class ${peer.cls} · ${peer.chapter}`]);
+  const say = peer
+    ? `In ${row.board} this is in Class ${row.cls}. ${other} teaches the same idea in Class ${peer.cls}, under ${peer.chapter}.`
+    : `In ${row.board} this idea sits in Class ${row.cls}, in ${row.chapter}.`;
+  return { rows, say };
+}
+
+function stageSplit(vis) {
+  const ci = vis.findIndex((a, i) => i > 0 && a.do === 'clear');
+  const mid = ci > 0 ? ci : Math.max(1, Math.floor(vis.length / 2));
+  return [{ do: 'stage', n: 1 }, ...vis.slice(0, mid), { do: 'stage', n: 2 }, ...vis.slice(mid)];
 }
 
 function generatedLesson(row, bridges) {
@@ -680,27 +949,33 @@ function generatedLesson(row, bridges) {
   const sources = bridges.filter(b => b.shared.includes(cid)).slice(0, 3);
   const mine = strandInfo(row.strand);
   const tagOf = r => `Class ${r.cls} · ${strandInfo(r.strand).name}`;
+  const bank = BL_BANKS[concept.bank];
   const out = [];
+  const pickQ = list => list[Math.floor(Math.random() * list.length)];
 
+  out.push({ do: 'stage', n: 1 });
+  let warm = null;
   if (sources.length) {
     const first = sources[0].row;
+    out.push({ do: 'say', text: `First, what you already know. In Class ${first.cls} ${strandInfo(first.strand).name}, ${first.chapter} used ${concept.name.toLowerCase()}. ${concept.idea}` });
+  } else {
+    out.push({ do: 'say', text: `First, the idea you need: ${concept.name}. ${concept.idea}` });
+  }
+  if (bank && bank.easy && bank.easy.length) {
+    warm = pickQ(bank.easy);
+    out.push({ do: 'say', text: 'Quick warm-up.' });
+    out.push({ do: 'ask', q: warm.q, options: shuffled(warm.o), correct: warm.a });
+  }
+
+  out.push({ do: 'stage', n: 2 });
+  if (sources.length) {
     out.push({
       do: 'bridge',
       concept: { name: concept.name, form: concept.form },
       sources: sources.map(b => ({ tag: tagOf(b.row), title: b.row.chapter, color: strandInfo(b.row.strand).color })),
       target: { tag: `Now · ${tagOf(row)}`, title: row.chapter, color: mine.color }
     });
-    out.push({ do: 'say', text: `${concept.name} is not new to you. You used it in Class ${first.cls} ${strandInfo(first.strand).name}, in ${first.chapter}.` });
-  } else {
-    out.push({ do: 'say', text: `The key idea here is ${concept.name}. ${concept.idea}` });
-  }
-
-  out.push({ do: 'clear' });
-  const steps = [concept.idea, `The shape to remember: ${concept.form}`];
-  if (sources.length) steps.push(`In ${row.chapter} it comes back with new names. The shape stays the same.`);
-  out.push({ do: 'eq', steps });
-
-  if (sources.length) {
+    out.push({ do: 'say', text: `Here is the bridge. ${sources.length > 1 ? 'These chapters all share' : 'Both chapters share'} one idea, ${concept.name.toLowerCase()}. ${row.chapter} is that same idea, wearing new clothes.` });
     const right = sources[0].row;
     const mineConcepts = new Set(row.concepts || []);
     const pool = BLEngine.chapters(App.board, null, null).filter(r =>
@@ -710,15 +985,22 @@ function generatedLesson(row, bridges) {
       out.push({ do: 'clear' });
       out.push({ do: 'ask', q: `Which earlier chapter uses ${concept.name.toLowerCase()}?`, options: shuffled([right.chapter, ...decoys]), correct: right.chapter });
     }
+  } else {
+    out.push({ do: 'say', text: `${row.chapter} builds directly on ${concept.name.toLowerCase()}.` });
   }
 
-  const bank = BL_BANKS[concept.bank];
+  out.push({ do: 'stage', n: 3 });
+  out.push({ do: 'clear' });
+  const steps = [concept.idea, `The shape to remember: ${concept.form}`, `In ${row.chapter} it comes back with new names. The shape stays the same.`];
+  out.push({ do: 'eq', steps });
+  const callout = boardCallout(row, cid);
+  out.push({ do: 'clear' });
+  out.push({ do: 'table', x: 120, y: 170, rows: callout.rows });
+  out.push({ do: 'say', text: callout.say });
   if (bank) {
-    [bank.easy, bank.medium].forEach(level => {
-      if (!level || !level.length) return;
-      const item = level[Math.floor(Math.random() * level.length)];
-      out.push({ do: 'ask', q: item.q, options: shuffled(item.o), correct: item.a });
-    });
+    const used = new Set(warm ? [warm.q] : []);
+    const pool = [...shuffled(bank.medium || []), ...shuffled(bank.hard || []), ...shuffled(bank.easy || [])].filter(q => !used.has(q.q));
+    pool.slice(0, (bank.hard || []).length ? 3 : 2).forEach(item => out.push({ do: 'ask', q: item.q, options: shuffled(item.o), correct: item.a }));
   }
   return out;
 }
@@ -729,13 +1011,20 @@ function buildRefresh(row, journey, cause) {
   const fix = journey && cause ? journey.fix[cause] : null;
   const actions = [{ do: 'title', text: lesson ? lesson.title : concept.name, sub: fix ? fix.h : `Refresher for ${row.chapter}` }];
   if (lesson || fix) actions.push({ do: 'say', text: fix ? fix.h : `Let’s refresh ${concept.name}. ${concept.idea}` });
-  if (lesson) actions.push(...lesson.visual);
+  if (lesson) actions.push(...stageSplit(lesson.visual));
   else actions.push(...generatedLesson(row, App.bridges || []));
-  if (fix) {
+  if (lesson) {
+    actions.push({ do: 'stage', n: 3 });
+    if (fix) {
+      actions.push({ do: 'clear' });
+      actions.push({ do: 'eq', steps: fix.steps.map(s => s.replace('{source}', sourceName())) });
+    }
+    const callout = boardCallout(row, (App.bridges[0] && App.bridges[0].shared[0]) || BLEngine.primaryConcept(row));
     actions.push({ do: 'clear' });
-    actions.push({ do: 'eq', steps: fix.steps.map(s => s.replace('{source}', sourceName())) });
+    actions.push({ do: 'table', x: 120, y: 170, rows: callout.rows });
+    actions.push({ do: 'say', text: callout.say });
+    if (lesson.ask) actions.push({ do: 'ask', ...lesson.ask });
   }
-  if (lesson && lesson.ask) actions.push({ do: 'ask', ...lesson.ask });
   actions.push({ do: 'cheer' });
   actions.push({ do: 'say', text: journey ? 'Nice. Now a quick game, then the retry question.' : 'Nice. Try a quick game to practise.' });
   return { title: lesson ? lesson.title : concept.name, actions };
@@ -753,6 +1042,7 @@ function playRefresh(cause, after) {
   };
   $('lesson-back').onclick = spec.onDone;
   $('lesson-title').textContent = spec.title;
+  App.lessonActive = true;
   switchView('view-lesson');
   setTimeout(() => BLLesson.play(spec), 60);
 }
@@ -781,38 +1071,42 @@ function markRemembered() {
   renderBridge();
 }
 
-function findClusterRow(member, cls) {
-  const rows = BLEngine.chapters(App.board, null, member.strand);
-  return rows.find(r => r.chapter.toLowerCase() === member.chapter.toLowerCase() && r.cls === cls)
-    || rows.find(r => r.chapter.toLowerCase().includes(member.chapter.toLowerCase().split(' ')[0]) && Math.abs(r.cls - cls) <= 1)
+function memberName(member, board) { return (member.names && member.names[board]) || member.chapter; }
+
+function findClusterRow(member, cls, board) {
+  board = board || App.board;
+  const name = memberName(member, board).toLowerCase();
+  const rows = BLEngine.chapters(board, null, member.strand);
+  return rows.find(r => r.chapter.toLowerCase() === name && r.cls === cls)
+    || rows.find(r => r.chapter.toLowerCase() === name && Math.abs(r.cls - cls) <= 1)
     || null;
 }
 
 function openCluster(id) {
   App.cluster = id;
   App.clusterResult = null;
+  App.clusterView = 'hub';
   renderCluster();
   switchView('view-cluster');
 }
 
-function renderCluster() {
-  const c = BL_CLUSTERS[App.cluster];
-  const progress = BLDB.getProgress(currentUserProfile);
-  const body = $('cluster-body');
-  const members = c.members.map(m => ({ ...m, row: findClusterRow(m, c.cls) }));
-  body.innerHTML = `
-    <div class="cluster-hub">
+const CLUSTER_VIEWS = [['hub', 'One idea'], ['compare', 'Side by side'], ['boards', 'CBSE vs ICSE']];
+
+function setClusterView(v) { App.clusterView = v; renderCluster(); }
+
+function clusterHub(c, members, progress) {
+  const n = members.length;
+  const xs = n === 3 ? [150, 450, 750] : n === 2 ? [225, 675] : [450];
+  return `<div class="cluster-hub">
       <div class="hub-core"><span class="k">Central concept · ${esc(c.title)}</span><span class="f">${esc(c.core)}</span><span class="s">${esc(c.idea)}</span></div>
       <svg class="hub-lines" viewBox="0 0 900 90" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M450 0 C450 50 150 40 150 90" stroke="${strandInfo(members[0].strand).color}" />
-        <path d="M450 0 L450 90" stroke="${strandInfo(members[1].strand).color}" />
-        <path d="M450 0 C450 50 750 40 750 90" stroke="${strandInfo(members[2].strand).color}" />
+        ${members.map((m, i) => `<path d="M450 0 C450 50 ${xs[i]} 40 ${xs[i]} 90" stroke="${strandInfo(m.strand).color}" />`).join('')}
       </svg>
-      <div class="hub-members">${members.map(m => {
+      <div class="hub-members" style="--cols:${n}">${members.map(m => {
         const s = strandInfo(m.strand);
         const covered = m.row && progress[m.row.id];
         return `<div class="hub-card" style="--c:${s.color}">
-          <span class="k">${esc(s.name)} · ${esc(m.chapter)}</span>
+          <span class="k">${esc(s.name)} · ${esc(memberName(m, App.board))}</span>
           <span class="f">${esc(m.formula)}</span>
           <span class="t">k is ${esc(m.k)}</span>
           <span class="ex">${esc(m.example)}</span>
@@ -820,26 +1114,83 @@ function renderCluster() {
           ${covered ? '<span class="status s-cluster">✓ Covered</span>' : ''}
         </div>`;
       }).join('')}</div>
-    </div>
+    </div>`;
+}
+
+function clusterCompare(c, members) {
+  const line = (label, f) => `<tr><th scope="row">${label}</th>${members.map(m => `<td>${f(m)}</td>`).join('')}</tr>`;
+  return `<div class="table-wrap"><table class="cmp-table">
+    <thead><tr><th></th>${members.map(m => `<th style="--c:${strandInfo(m.strand).color}"><span class="dot" style="background:${strandInfo(m.strand).color}"></span>${esc(strandInfo(m.strand).name)}</th>`).join('')}</tr></thead>
+    <tbody>
+      ${line('Chapter', m => `${esc(memberName(m, App.board))}${m.row ? ` <span class="muted">· Class ${m.row.cls}</span>` : ''}`)}
+      ${line('The same idea', m => `<b class="mono">${esc(m.formula)}</b>`)}
+      ${line('The constant k', m => esc(m.k))}
+      ${line('Worked example', m => esc(m.example))}
+      ${line('Still new here', m => esc(m.new))}
+    </tbody></table></div>
+    <p class="muted small">Core idea in all three: <b>${esc(c.core)}</b>. ${esc(c.idea)}</p>`;
+}
+
+function clusterBoards(c) {
+  return `<div class="board-cmp">${c.members.map(m => {
+    const s = strandInfo(m.strand);
+    const cell = board => {
+      const r = findClusterRow(m, c.cls, board);
+      return `<div class="bc-cell"><span class="bc-board">${board}</span>${r
+        ? `<span class="bc-ch">${esc(r.chapter)}</span><span class="muted small">Class ${r.cls} · ${esc(r.subject)}${r.area ? ` · ${esc(r.area)}` : ''}</span>`
+        : '<span class="muted">Not a separate chapter in this board</span>'}</div>`;
+    };
+    return `<div class="bc-row" style="--c:${s.color}"><span class="bc-strand"><span class="dot" style="background:${s.color}"></span>${esc(s.name)}</span>${cell('CBSE')}${cell('ICSE')}</div>`;
+  }).join('')}</div>
+  <p class="muted small">The same idea, as each board words it. Chapter names and the class it appears in can differ.</p>`;
+}
+
+function renderCluster() {
+  const c = BL_CLUSTERS[App.cluster];
+  const view = App.clusterView || 'hub';
+  const progress = BLDB.getProgress(currentUserProfile);
+  const body = $('cluster-body');
+  const members = c.members.map(m => ({ ...m, row: findClusterRow(m, c.cls) }));
+  $('cluster-tabs').innerHTML = CLUSTER_VIEWS.map(([k, label]) => `<button type="button" role="tab" class="vt-btn ${view === k ? 'active' : ''}" aria-selected="${view === k}" onclick="setClusterView('${k}')">${label}</button>`).join('');
+  const main = view === 'compare' ? clusterCompare(c, members) : view === 'boards' ? clusterBoards(c) : clusterHub(c, members, progress);
+  body.innerHTML = `
+    ${main}
     <div class="actions"><button class="btn btn-blue" type="button" onclick="playCluster()">▶ Watch the cluster lesson</button></div>
     <form class="panel" onsubmit="submitCluster(event)">
       <p class="eyebrow">Mixed check · one question per subject</p>
       ${c.checks.map((q, qi) => `<fieldset class="mixed"><legend><span class="dot" style="background:${strandInfo(q.strand).color}"></span>${esc(strandInfo(q.strand).name)}: ${esc(q.t)}</legend>
         <div class="options">${q.o.map((o, i) => `<label class="opt"><input type="radio" name="mq${qi}" value="${i}" required><span>${esc(o[0])}</span></label>`).join('')}</div></fieldset>`).join('')}
-      <div class="actions"><button class="btn btn-green" type="submit">Check all three</button></div>
+      <div class="actions"><button class="btn btn-green" type="submit">Check all ${c.checks.length}</button></div>
     </form>
     <div id="cluster-result">${App.clusterResult || ''}</div>`;
 }
 
+function clusterLesson(c) {
+  const lesson = c.lesson && BL_LESSONS[c.lesson];
+  if (lesson) return { title: lesson.title, visual: lesson.visual, ask: lesson.ask };
+  const colors = m => strandInfo(m.strand).color;
+  return {
+    title: c.title,
+    visual: [
+      { do: 'say', text: `${c.idea} It shows up in every one of these subjects.` },
+      { do: 'hub', core: c.core, members: c.members.map(m => ({ label: strandInfo(m.strand).name, formula: m.formula, note: `k is ${m.k}`, color: colors(m) })) },
+      { do: 'say', text: c.members.map(m => `${strandInfo(m.strand).name}: ${m.example}.`).join(' ') }
+    ],
+    ask: { q: `Which idea is shared by ${c.members.map(m => strandInfo(m.strand).name).join(', ')}?`, options: shuffled([c.title, 'Memorising formulas', 'Drawing diagrams']), correct: c.title }
+  };
+}
+
 function playCluster() {
   const c = BL_CLUSTERS[App.cluster];
-  const lesson = BL_LESSONS[c.lesson];
+  const lesson = clusterLesson(c);
   const spec = {
     title: lesson.title,
-    actions: [{ do: 'title', text: lesson.title, sub: `${c.title}: ${c.core}` }, ...lesson.visual, ...(lesson.ask ? [{ do: 'ask', ...lesson.ask }] : []), { do: 'cheer' }, { do: 'say', text: 'Now try the mixed check: one question per subject.' }],
+    actions: [{ do: 'title', text: lesson.title, sub: `${c.title}: ${c.core}` }, ...stageSplit(lesson.visual), { do: 'stage', n: 3 }, ...(lesson.ask ? [{ do: 'ask', ...lesson.ask }] : []), { do: 'cheer' }, { do: 'say', text: 'Now try the mixed check: one question per subject.' }],
     onDone: () => { renderCluster(); switchView('view-cluster'); }
   };
   $('lesson-back').onclick = spec.onDone;
+  $('lesson-title').textContent = spec.title;
+  App.lessonActive = true;
   switchView('view-lesson');
   setTimeout(() => BLLesson.play(spec), 60);
 }
@@ -938,30 +1289,63 @@ function exportCSV() {
 }
 
 const ACCESS_KEY = 'bridgelearn_access_v2';
-const access = Object.assign({ scale: 1, audio: true, voice: false, contrast: false }, (() => { try { return JSON.parse(localStorage.getItem(ACCESS_KEY) || '{}'); } catch (e) { return {}; } })());
+const access = Object.assign({ scale: 1, audio: true, voice: false, contrast: false, voiceName: '' }, (() => { try { return JSON.parse(localStorage.getItem(ACCESS_KEY) || '{}'); } catch (e) { return {}; } })());
+const ttsSupported = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+
+function setSwitch(id, on) {
+  const b = $(id);
+  if (!b) return;
+  b.setAttribute('aria-checked', String(!!on));
+  b.classList.toggle('on', !!on);
+  b.querySelector('.sw-state').textContent = on ? 'ON' : 'OFF';
+}
+
+function renderVoiceSelect() {
+  const sel = $('acc-voice-select');
+  if (!sel) return;
+  const list = typeof getVoiceList === 'function' ? getVoiceList() : [];
+  sel.innerHTML = '';
+  if (!list.length) {
+    sel.add(new Option(ttsSupported ? 'Default voice' : 'Not available', ''));
+    sel.disabled = true;
+    return;
+  }
+  list.forEach(v => sel.add(new Option(`${v.name} (${v.lang})`, v.name)));
+  sel.value = typeof currentVoiceName === 'function' ? currentVoiceName() : list[0].name;
+  sel.disabled = !ttsSupported;
+}
 
 function applyAccess() {
   document.documentElement.style.setProperty('--text-scale', access.scale);
   document.body.classList.toggle('high-contrast', access.contrast);
   isAudioOn = access.audio;
-  isVoiceOn = access.voice;
+  isVoiceOn = access.voice && ttsSupported;
   if (!isVoiceOn) stopSpeech();
-  $('acc-audio').textContent = access.audio ? 'Sound effects on' : 'Sound effects off';
-  $('acc-audio').setAttribute('aria-pressed', access.audio);
-  $('acc-voice').textContent = access.voice ? 'Read aloud on' : 'Read aloud off';
-  $('acc-voice').setAttribute('aria-pressed', access.voice);
-  $('lesson-voice').textContent = access.voice ? '🔊 Read aloud on' : '🔈 Read aloud off';
-  $('lesson-voice').setAttribute('aria-pressed', access.voice);
-  $('acc-contrast').setAttribute('aria-pressed', access.contrast);
+  setSwitch('acc-audio', access.audio);
+  setSwitch('acc-voice', isVoiceOn);
+  setSwitch('acc-contrast', access.contrast);
+  $('acc-voice').disabled = !ttsSupported;
+  $('acc-tts-note').classList.toggle('hidden', ttsSupported);
+  document.querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.scale) === Number(access.scale))));
+  const lv = $('lesson-voice');
+  lv.classList.toggle('hidden', !ttsSupported);
+  lv.textContent = isVoiceOn ? '🔊 Read aloud on' : '🔈 Read aloud off';
+  lv.setAttribute('aria-pressed', String(isVoiceOn));
   try { localStorage.setItem(ACCESS_KEY, JSON.stringify(access)); } catch (e) {}
 }
 
 function accessAction(kind, value) {
   if (kind === 'scale') access.scale = value;
   if (kind === 'audio') access.audio = !access.audio;
-  if (kind === 'voice-toggle') access.voice = !access.voice;
+  if (kind === 'voice-toggle') {
+    if (!ttsSupported) { toast('Read aloud is not available in this browser.'); return; }
+    access.voice = !access.voice;
+  }
   if (kind === 'contrast') access.contrast = !access.contrast;
-  if (kind === 'voice') { const n = cycleVoice(); if (n) toast(`Voice: ${n}`); }
+  if (kind === 'voice-pick') {
+    access.voiceName = value;
+    if (typeof setVoiceByName === 'function' && setVoiceByName(value)) speak('This is the new narrator voice.', null, true);
+  }
   applyAccess();
 }
 
@@ -981,11 +1365,49 @@ document.addEventListener('fullscreenchange', () => {
   setTimeout(() => BLLesson.resize(), 60);
 });
 
-function toggleAccess() {
-  const panel = $('access-panel');
-  panel.classList.toggle('hidden');
-  $('btn-access').setAttribute('aria-expanded', !panel.classList.contains('hidden'));
+function setPopover(popId, btnId, open) {
+  const pop = $(popId), btn = $(btnId);
+  if (!pop || !btn) return;
+  pop.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
 }
+
+function closePopovers(returnFocusTo) {
+  setPopover('access-panel', 'btn-access', false);
+  setPopover('sync-tip', 'sync-info', false);
+  if (returnFocusTo && $(returnFocusTo)) $(returnFocusTo).focus();
+}
+
+function toggleAccess(ev) {
+  if (ev) ev.stopPropagation();
+  const open = $('access-panel').classList.contains('hidden');
+  closePopovers();
+  setPopover('access-panel', 'btn-access', open);
+  if (open) { const first = $('access-panel').querySelector('button, select'); if (first) first.focus({ preventScroll: true }); }
+}
+
+function toggleSyncTip(ev) {
+  if (ev) ev.stopPropagation();
+  const open = $('sync-tip').classList.contains('hidden');
+  closePopovers();
+  setPopover('sync-tip', 'sync-info', open);
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.settings-wrap') && !e.target.closest('.store-wrap')) closePopovers();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const accessOpen = !$('access-panel').classList.contains('hidden');
+  const tipOpen = !$('sync-tip').classList.contains('hidden');
+  if (accessOpen || tipOpen) closePopovers(accessOpen ? 'btn-access' : 'sync-info');
+});
+
+window.addEventListener('bl-voices', () => {
+  if (access.voiceName && typeof setVoiceByName === 'function') setVoiceByName(access.voiceName);
+  renderVoiceSelect();
+});
 
 function loadSupabase() {
   const cfg = window.BL_CONFIG || {};
@@ -1003,12 +1425,13 @@ function loadSupabase() {
 async function boot() {
   applyAccess();
   initVoices();
+  renderVoiceSelect();
   BLLesson.init();
   await loadSupabase();
   await BLDB.init();
   BLDB.onStatus(renderSyncPill);
   const restored = BLDB.restore();
-  const saved = history.state;
+  const saved = history.state || routeFromHash();
   if (restored) {
     currentUserProfile = restored;
     App.board = BLEngine.boards().includes(restored.board) ? restored.board : BLEngine.boards()[0];

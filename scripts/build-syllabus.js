@@ -37,7 +37,7 @@ records.forEach((r, i) => {
   const id = `${board.toLowerCase()}-${cls}-${strand}-${slug(chapter)}`;
   if (seen.has(id)) errors.push(`line ${line}: duplicate chapter ${id}`);
   seen.add(id);
-  (byBoard[board] = byBoard[board] || []).push([cls, r.subject || strand, strand, chapter, r.notation || '', concepts, journey || null]);
+  (byBoard[board] = byBoard[board] || []).push([cls, r.subject || strand, strand, chapter, r.notation || '', concepts, journey || null, (r.area || '').trim() || null]);
 });
 
 warnings.forEach(w => console.warn('warn:', w));
@@ -60,9 +60,9 @@ ${body}
     board: '${board}',
     source: ${JSON.stringify(`Official ${board} syllabus, built from ${path.basename(input)} on ${new Date().toISOString().slice(0, 10)}.`)},
     isSample: false,
-    rows: rows.map(([cls, subject, strand, chapter, f, concepts, journey]) => ({
+    rows: rows.map(([cls, subject, strand, chapter, f, concepts, journey, area]) => ({
       id: \`${lower}-\${cls}-\${strand}-\${chapter.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}\`,
-      board: '${board}', cls, subject, strand, chapter, f, concepts, journey: journey || null
+      board: '${board}', cls, subject, strand, chapter, f, concepts, journey: journey || null, area: area || null
     }))
   };
 })();

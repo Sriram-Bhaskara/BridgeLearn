@@ -90,21 +90,29 @@ function initVoices() {
     voiceChoices = window.speechSynthesis.getVoices()
       .filter(v => (v.lang || '').toLowerCase().startsWith('en'))
       .sort((a, b) => rankVoiceName(b) - rankVoiceName(a));
-    if (voiceChoices.length && !preferredVoice) {
+    if (voiceChoices.length && (!preferredVoice || !voiceChoices.includes(preferredVoice))) {
       preferredVoice = voiceChoices[0];
       voiceIdx = 0;
     }
+    window.dispatchEvent(new Event('bl-voices'));
   };
   load();
-  window.speechSynthesis.onvoiceschanged = load;
+  if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', load);
+  else window.speechSynthesis.onvoiceschanged = load;
+  setTimeout(() => { if (!voiceChoices.length) load(); }, 400);
+  setTimeout(() => { if (!voiceChoices.length) load(); }, 1800);
 }
 
-function cycleVoice() {
-  if (!voiceChoices.length) return '';
-  voiceIdx = (voiceIdx + 1) % voiceChoices.length;
-  preferredVoice = voiceChoices[voiceIdx];
-  speak('This is the new narrator voice.', null, true);
-  return preferredVoice.name;
+function getVoiceList() { return voiceChoices; }
+
+function currentVoiceName() { return preferredVoice ? preferredVoice.name : ''; }
+
+function setVoiceByName(name) {
+  const i = voiceChoices.findIndex(v => v.name === name);
+  if (i < 0) return false;
+  voiceIdx = i;
+  preferredVoice = voiceChoices[i];
+  return true;
 }
 
 function speak(text, onEnd, force) {

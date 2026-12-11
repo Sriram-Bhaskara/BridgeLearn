@@ -536,9 +536,30 @@ const BLLesson = (() => {
       case 'riseRun': add({ type: 'riseRun', ...action, id: action.id || `rr-${action.graph}` }); return sleep(1000);
       case 'beaker': add({ type: 'beaker', ...action }); return sleep(800 + action.litres * action.perLitre * 350);
       case 'bars': add({ type: 'bars', ...action }); return sleep(action.parts.reduce((a, b) => a + b, 0) * 220 + 400);
+      case 'stage': {
+        const box = el('lesson-stages');
+        if (box) {
+          box.classList.remove('hidden');
+          box.querySelectorAll('li').forEach(li => {
+            const n = Number(li.dataset.n);
+            li.classList.toggle('done', n < action.n);
+            li.classList.toggle('now', n === action.n);
+            if (n === action.n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+          });
+        }
+        return;
+      }
       case 'bridge': add({ type: 'bridge', id: 'bridge', ...action }); return sleep(action.sources.length * 450 + 1800);
       case 'hub': add({ type: 'hub', id: 'hub', ...action }); return sleep(1800);
       case 'eq': {
+        if (!action.steps) {
+          let line = ents.get('eq');
+          if (!line) line = add({ type: 'eq', id: 'eq', lines: [], shown: 0, times: [], y: 110 });
+          line.lines.push(action.text);
+          line.shown = line.lines.length;
+          line.times[line.lines.length - 1] = now();
+          return sleep(1200);
+        }
         const e = add({ type: 'eq', id: 'eq', lines: action.steps.map(s => s.text || s), shown: 0, times: [], y: action.y || 120 });
         for (let i = 0; i < e.lines.length; i++) {
           e.shown = i + 1;
@@ -578,6 +599,8 @@ const BLLesson = (() => {
     playing = true;
     ents.clear();
     el('lesson-ask') && el('lesson-ask').classList.add('hidden');
+    const stages = el('lesson-stages');
+    if (stages) { stages.classList.add('hidden'); stages.querySelectorAll('li').forEach(li => li.classList.remove('done', 'now')); }
     const t = el('lesson-title');
     if (t) t.textContent = spec.title || 'Lesson';
     updatePauseBtn();
@@ -589,6 +612,7 @@ const BLLesson = (() => {
         await run(spec.actions[i]);
       }
       setProgress(1, 1);
+      if (stages) stages.querySelectorAll('li').forEach(li => { li.classList.add('done'); li.classList.remove('now'); });
       playing = false;
       if (id === runId && spec.onDone) spec.onDone();
     } catch (e) {

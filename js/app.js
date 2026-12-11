@@ -457,7 +457,7 @@ function synthJourney(row, bridges) {
 
 function setChapter(row) {
   App.row = row;
-  App.bridges = BLEngine.findBridges(App.board, row, 50);
+  App.bridges = BLEngine.findBridges(App.board, row, 10);
   App.journey = BLEngine.journeyFor(row) || synthJourney(row, App.bridges);
   App.state = 'alert';
   App.stage = 'q';
@@ -523,16 +523,15 @@ function typeLegend(list) {
   return `<ul class="type-legend">${['vertical', 'horizontal', 'diagonal'].map(t => `<li class="${present.has(t) ? '' : 'off'}"><i style="background:${TYPE_COLOR[t]}"></i>${text[t]}</li>`).join('')}</ul>`;
 }
 
+function showBridgeTab(t) {
+  document.querySelectorAll('.btabs .vt-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('.btab-panel').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== t));
+}
+
 function bridgeSteps(row, bridges, j) {
-  const types = new Set(bridges.map(b => b.type));
   const subjects = new Set(bridges.map(b => strandInfo(b.row.strand).name));
   const mins = j && j.saved ? `about ${Math.max(15, j.saved)} to ${Math.max(25, j.saved + 5)}` : '15 to 25';
-  return `<ol class="bsteps">
-    <li class="done"><b>1 · Detect</b><span>Found ${bridges.length} earlier chapter${bridges.length === 1 ? '' : 's'} on the same idea, across ${[...subjects].join(', ')}.</span></li>
-    <li class="done"><b>2 · Translate</b><span>Old notation → new notation, in the table below.</span></li>
-    <li class="now"><b>3 · Check</b><span>${j && j.q3 ? '3 quick questions' : 'A quick check'}. All right? You skip ahead.</span></li>
-    <li><b>4 · Diagnose</b><span>Wrong? We find if it was the maths, the idea or the memory.</span></li>
-  </ol>
+  return `<p class="bline"><span class="bs done">✓ Detect: ${bridges.length} earlier chapter${bridges.length === 1 ? '' : 's'} in ${[...subjects].join(', ')}</span><span class="bs done">✓ Translate</span><span class="bs now">3 Check</span><span class="bs">4 Diagnose</span></p>
   <p class="saves">⏱ Pass the check and skip the old part: <b>${mins} minutes saved</b> (our estimate).</p>`;
 }
 
@@ -575,7 +574,7 @@ function bridgeHub(row, bridges) {
 }
 
 function bridgeMap(row, bridges) {
-  const list = bridges.slice(0, 8);
+  const list = bridges.slice(0, 10);
   if (!list.length) return '';
   const lanes = [];
   [...list.map(b => b.row.strand), row.strand].forEach(x => { if (!lanes.includes(x)) lanes.push(x); });
@@ -679,26 +678,25 @@ function renderBridge() {
       html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier chapter in the ${esc(row.board)} syllabus shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Jump straight in with your textbook, or revise the basics with notes and flash cards first.</p>
         <div class="actions">${kitButton()}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
     } else {
-      const shown = App.bridges.slice(0, 4), more = App.bridges.slice(4);
+      const tt = translationTable();
+      const tabs = [['hub', 'The bridge', bridgeHub(row, App.bridges)], ['xlate', 'Old → new', tt], ['map', 'Map', bridgeMap(row, App.bridges)], ['list', `Earlier chapters (${App.bridges.length})`, `<ul class="sources">${App.bridges.map(sourceLine).join('')}</ul>`]].filter(t => t[2]);
       html += `<div class="panel alert-card">
         <p class="eyebrow">Bridge alert</p>
         <h3>Remember? You already know this.</h3>
         <p class="lead">${esc(j ? j.lead : `This chapter reuses ideas you met earlier: ${App.bridges[0].shared.map(c => (BL_CONCEPTS[c] || {}).name || c).join(', ')}.`)}</p>
-        ${bridgeSteps(row, App.bridges, j)}
-        ${bridgeHub(row, App.bridges)}
-        ${bridgeMap(row, App.bridges)}
-        <ul class="sources">${shown.map(sourceLine).join('')}</ul>
-        ${more.length ? `<details class="more-bridges"><summary>${more.length} more earlier chapter${more.length === 1 ? '' : 's'} use${more.length === 1 ? 's' : ''} this idea</summary><ul class="sources">${more.map(sourceLine).join('')}</ul></details>` : ''}
-        ${translationTable()}
-        <div class="actions">
+        <div class="actions top-actions">
           ${j ? `<button class="btn btn-green" type="button" onclick="startCheck()">Take the ${j.q3 ? 3 : 2}-question check →</button>
-                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the quick refresher</button>
+                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the refresher</button>
                  ${kitButton()}`
-              : `<button class="btn btn-green" type="button" onclick="playRefresh(null)">▶ Watch the quick refresher</button>
+              : `<button class="btn btn-green" type="button" onclick="playRefresh(null)">▶ Watch the refresher</button>
                  ${kitButton()}
                  <button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>
                  <button class="btn" type="button" onclick="markRemembered()">I remember this →</button>`}
-        </div></div>`;
+        </div>
+        ${bridgeSteps(row, App.bridges, j)}
+        <div class="view-toggle btabs" role="tablist">${tabs.map((t, i) => `<button type="button" class="vt-btn ${i ? '' : 'active'}" data-tab="${t[0]}" onclick="showBridgeTab('${t[0]}')">${esc(t[1])}</button>`).join('')}</div>
+        ${tabs.map((t, i) => `<div class="btab-panel ${i ? 'hidden' : ''}" data-panel="${t[0]}">${t[2]}</div>`).join('')}
+      </div>`;
     }
   } else if (st === 'kit') {
     html += kitPanel();
@@ -745,10 +743,10 @@ function renderBridge() {
     html += `<div class="panel explain-card">
       <p class="eyebrow">Full explanation</p>
       <h3>Here it is, step by step</h3>
-      ${bridgeHub(App.row, App.bridges)}
       ${d.qText ? `<div class="explain-note"><h4>The question that slipped</h4><p>${esc(d.qText)}</p><p><b>Answer: ${esc(d.right)}</b></p></div>` : ''}
       <div class="explain-note"><h4>${esc(fix.h)}</h4><p>${esc(fix.why.replace('{source}', sourceName()))}</p>
       <ol>${fix.steps.map(s => `<li>${esc(s.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
+      <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
       <table class="trans-table"><thead><tr><th></th><th>Maths form</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <p class="muted">Your teacher has been notified so they can follow up.</p>
@@ -791,8 +789,8 @@ function checkForm() {
     <p class="eyebrow">${label}</p>
     ${keys.map((k, n) => `<fieldset class="q-block" data-key="${k}"><legend>${keys.length > 1 ? `<span class="q-num">${n + 1}/${keys.length}</span> ` : ''}${esc(j[k].t)}</legend>
       <div class="options">${j[k].o.map((o, i) => `<label class="opt"><input type="radio" name="opt-${k}" value="${i}"><span>${esc(o[0])}</span></label>`).join('')}</div></fieldset>`).join('')}
-    <label class="working-label" for="working">Show your working <span class="muted">(optional, it helps us spot exactly what slipped)</span></label>
-    <textarea id="working" rows="2" placeholder="e.g. a = 10 × 2 = 20"></textarea>
+    <details class="working-box"><summary>Add your working <span class="muted">(optional, helps the AI spot what slipped)</span></summary>
+    <textarea id="working" rows="2" placeholder="e.g. a = 10 × 2 = 20"></textarea></details>
     <p id="check-error" class="error" role="alert"></p>
     <div class="actions"><button class="btn btn-green" type="submit" id="check-submit">Check my answer${keys.length > 1 ? 's' : ''}</button></div>
   </form>`;

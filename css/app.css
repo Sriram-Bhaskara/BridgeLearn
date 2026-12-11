@@ -548,3 +548,18 @@ body.high-contrast .popover { background: #000; border-color: #fff; }
 .how-cluster .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .how-cluster .three span{border:1px solid var(--c);border-top-width:4px;border-radius:12px;padding:12px;display:grid;gap:4px}
 @media (max-width:720px){.bsteps,.how-steps,.how-cluster .three{grid-template-columns:1fr}}
+
+.top-actions{margin:14px 0 12px}
+.bline{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.bs{font-size:.8rem;border:1px solid var(--border,#2a2e3d);border-radius:999px;padding:4px 10px;opacity:.7}
+.bs.done{opacity:1;border-color:#4ECDC4}
+.bs.now{opacity:1;border-color:#C6FF3D;font-weight:700}
+.btabs{margin:10px 0 12px}
+.btab-panel.hidden{display:none}
+.bridge-hub{margin:0}
+.bmap-wrap{margin:0;border:0;padding:0}
+#check-form .actions{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg,#0b0c12) 40%);padding:16px 0 8px;margin-top:8px}
+
+.working-box summary,.explain-more summary{cursor:pointer;font-weight:600;margin:10px 0}
+.working-box textarea{margin-top:6px}
+.explain-more{margin:10px 0}

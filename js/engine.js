@@ -57,10 +57,19 @@ const BLEngine = (() => {
   }
 
   function findBridges(board, row, limit = 4) {
-    return neighbours(board, row)
+    const ranked = neighbours(board, row)
       .map(h => ({ ...h, type: bridgeType(h.row, row) }))
-      .sort((a, b) => b.shared.length - a.shared.length || b.row.cls - a.row.cls)
-      .slice(0, limit);
+      .sort((a, b) => b.shared.length - a.shared.length || b.row.cls - a.row.cls);
+    const lanes = new Map();
+    ranked.forEach(h => {
+      if (!lanes.has(h.row.strand)) lanes.set(h.row.strand, []);
+      lanes.get(h.row.strand).push(h);
+    });
+    const out = [];
+    while (out.length < limit && out.length < ranked.length) {
+      lanes.forEach(list => { if (list.length && out.length < limit) out.push(list.shift()); });
+    }
+    return out;
   }
 
   function deeper(board, row, visited = new Set([row.id])) {
@@ -79,7 +88,7 @@ const BLEngine = (() => {
     return out.sort((a, b) => a.row.cls - b.row.cls).slice(0, 3);
   }
 
-  function bridgeCount(board, row) { return neighbours(board, row).length; }
+  function bridgeCount(board, row) { return Math.min(10, neighbours(board, row).length); }
 
   function journeyFor(row) {
     return row && row.journey ? (window.BL_JOURNEYS || {})[row.journey] || null : null;

@@ -2,6 +2,7 @@ window.BL_STRANDS = {
   maths: { name: 'Maths', color: '#8FA8FF', soft: 'rgba(143,168,255,0.14)', icon: '📐' },
   physics: { name: 'Physics', color: '#FF9A3D', soft: 'rgba(255,154,61,0.14)', icon: '⚡' },
   chemistry: { name: 'Chemistry', color: '#FF5FD2', soft: 'rgba(255,95,210,0.14)', icon: '⚗️' },
+  science: { name: 'Science', color: '#4ECDC4', soft: 'rgba(78,205,196,0.14)', icon: '🔬' },
 };
 
 window.BL_CONCEPTS = {

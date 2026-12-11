@@ -259,7 +259,9 @@ function renderHome() {
 
   const tabs = $('home-tabs');
   tabs.innerHTML = '';
-  Object.entries(window.BL_STRANDS).forEach(([key, s]) => {
+  const visibleStrands = Object.entries(window.BL_STRANDS).filter(([key]) => BLEngine.chapters(App.board, App.cls, key).length > 0);
+  if (visibleStrands.length && !visibleStrands.some(([k]) => k === App.strand)) App.strand = visibleStrands[0][0];
+  visibleStrands.forEach(([key, s]) => {
     const n = BLEngine.chapters(App.board, App.cls, key).length;
     const b = document.createElement('button');
     b.type = 'button';

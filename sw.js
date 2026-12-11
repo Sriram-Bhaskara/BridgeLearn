@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bridgelearn-v8';
+const CACHE_VERSION = 'bridgelearn-v9';
 const PRECACHE = [
   './',
   'index.html',

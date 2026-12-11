@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bridgelearn-v25';
+const CACHE_VERSION = 'bridgelearn-v26';
 const PRECACHE = [
   './',
   'index.html',
@@ -18,6 +18,8 @@ const PRECACHE = [
   'data/covers.js',
   'js/covers.js',
   'js/kinetic.js',
+  'js/explainer.js',
+  'data/explainers.js',
   'js/art.js',
   'js/tutor.js',
   'js/games.js',

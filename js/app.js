@@ -1,4 +1,4 @@
-const VIEWS = ['view-welcome', 'view-auth', 'view-home', 'view-bridge', 'view-lesson', 'view-game', 'view-cluster', 'view-teacher'];
+const VIEWS = ['view-welcome', 'view-auth', 'view-home', 'view-bridge', 'view-lesson', 'view-game', 'view-cluster', 'view-teacher', 'view-watch'];
 const AVATARS = ['😎', '🧠', '🔥', '👾', '🦊', '🐸', '🎧', '⚡', '🌙', '🛹', '👩‍🏫', '👨‍🏫'];
 const CAUSE_LABEL = { ok: 'Correct', maths: 'The maths slipped', idea: 'The idea needs a refresh', gone: 'The memory has faded' };
 const SOURCE_LABEL = { rules: 'Matched from your answer', library: 'Matched from your working', ai: 'AI read your working' };
@@ -31,7 +31,7 @@ const strandInfo = s => (window.BL_STRANDS || {})[s] || { name: s, color: '#D4FF
 const TRANSIENT = new Set(['view-lesson', 'view-game']);
 let restoringRoute = false;
 
-const SIGNED_IN_VIEWS = ['view-home', 'view-bridge', 'view-lesson', 'view-game', 'view-cluster', 'view-teacher'];
+const SIGNED_IN_VIEWS = ['view-home', 'view-bridge', 'view-lesson', 'view-game', 'view-cluster', 'view-teacher', 'view-watch'];
 
 function guardView(id) {
   if (SIGNED_IN_VIEWS.includes(id) && !currentUserProfile) return 'view-welcome';
@@ -45,6 +45,7 @@ function routeFromHash() {
   const [k, id] = location.hash.replace(/^#/, '').split('/');
   if (k === 'chapter' && id) { const row = decodeURIComponent(id); return { v: 'view-bridge', row, board: row.split('-')[0].toUpperCase(), st: 'alert', stage: 'q' }; }
   if (k === 'cluster' && id) return { v: 'view-cluster', cluster: id };
+  if (k === 'watch') return { v: 'view-watch', watch: id ? decodeURIComponent(id) : null };
   if (k === 'auth') return { v: 'view-auth', auth: 'signup' };
   return null;
 }
@@ -54,6 +55,7 @@ function switchView(id) {
   if (g === 'home') return goHome();
   id = g;
   if (id !== 'view-lesson') App.lessonActive = false;
+  if (id !== 'view-watch') BLExplain.leave();
   VIEWS.forEach(v => { const n = $(v); if (n) n.classList.toggle('hidden', v !== id); });
   if (id !== 'view-lesson') {
     BLLesson.stop();
@@ -67,13 +69,14 @@ function switchView(id) {
 }
 
 function routeSnapshot(v) {
-  return { v, board: App.board, row: App.row ? App.row.id : null, st: App.state, stage: App.stage, cluster: App.cluster, auth: App.authMode };
+  return { v, board: App.board, row: App.row ? App.row.id : null, st: App.state, stage: App.stage, cluster: App.cluster, auth: App.authMode, watch: App.watchId || null };
 }
 
 function routeKey(r) {
   if (!r) return '';
   if (r.v === 'view-bridge' || TRANSIENT.has(r.v)) return [r.v, r.row, r.st, r.stage].join('|');
   if (r.v === 'view-cluster') return [r.v, r.cluster].join('|');
+  if (r.v === 'view-watch') return [r.v, r.watch || ''].join('|');
   if (r.v === 'view-auth') return [r.v, r.auth].join('|');
   return r.v;
 }
@@ -81,6 +84,7 @@ function routeKey(r) {
 function routeHash(r) {
   if (r.v === 'view-bridge' && r.row) return `#chapter/${r.row}`;
   if (r.v === 'view-cluster' && r.cluster) return `#cluster/${r.cluster}`;
+  if (r.v === 'view-watch') return r.watch ? `#watch/${encodeURIComponent(r.watch)}` : '#watch';
   return `#${r.v.replace('view-', '')}`;
 }
 
@@ -109,6 +113,7 @@ function applyRoute(r) {
       return;
     }
     if (r && r.board && BLEngine.boards().includes(r.board)) App.board = r.board;
+    if (r && r.v === 'view-watch') { openWatch(r.watch); return; }
     if (r && r.v === 'view-cluster' && r.cluster && BL_CLUSTERS[r.cluster]) {
       App.cluster = r.cluster; App.clusterResult = null; renderCluster(); switchView('view-cluster'); return;
     }
@@ -203,6 +208,12 @@ function goHome() {
   if (currentUserProfile.role === 'teacher') return openTeacher();
   renderHome();
   switchView('view-home');
+}
+
+function openWatch(id) {
+  App.watchId = id || null;
+  switchView('view-watch');
+  BLExplain.show(App.watchId);
 }
 
 function openAuth(mode) {

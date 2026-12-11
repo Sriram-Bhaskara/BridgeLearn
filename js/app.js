@@ -338,6 +338,7 @@ function renderHome() {
 
   const progress = BLDB.getProgress(p);
   const grid = $('home-chapters');
+  BLCovers.bind(grid);
   grid.innerHTML = '';
   const list = activeTab ? activeTab.rows : [];
   if (!list.length) {
@@ -355,9 +356,9 @@ function renderHome() {
     card.className = 'chapter-card';
     card.style.setProperty('--c', s.color);
     card.innerHTML = `
-      <span class="chip-row"><span class="chip" style="background:${s.soft};color:${s.color}">${esc(row.subject)}</span>${badge ? `<span class="chip badge-area">${esc(badge)}</span>` : ''}</span>
+      <span class="cover-spine" aria-hidden="true"></span>
+      ${BLCovers.cover(row, `<span class="chip-row"><span class="chip" style="background:${s.soft};color:${s.color}">${esc(row.subject)}</span>${badge ? `<span class="chip badge-area">${esc(badge)}</span>` : ''}</span>`)}
       <span class="ch-title">${esc(row.chapter)}</span>
-      <span class="ch-f">${esc(row.f || '')}</span>
       <span class="ch-foot">
         <span class="bridges ${n ? '' : 'none'}">${n ? `${n} bridge${n === 1 ? '' : 's'} →` : 'starts fresh'}</span>
         ${row.journey ? '<span class="tag">Quick check</span>' : ''}

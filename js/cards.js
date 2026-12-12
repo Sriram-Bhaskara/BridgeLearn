@@ -22,7 +22,7 @@ const BLCards = (() => {
     const [icon, label] = KIND[c.kind] || KIND.about;
     const done = c.kind === 'done';
     return `<article class="fc-card k-${esc(c.kind)}" data-i="${i}" style="${c.color ? `--kc:${c.color}` : ''}">
-      <p class="fc-kind"><span>${icon}</span>${esc(c.label || label)}${c.ai ? '<span class="fc-ai">AI notes · check with your textbook</span>' : ''}</p>
+      <p class="fc-kind"><span>${icon}</span>${esc(c.label || label)}</p>
       <h4 class="fc-head">${esc(c.headline)}</h4>
       ${c.body ? `<p class="fc-body">${esc(c.body)}</p>` : ''}
       ${c.points && c.points.length ? `<ul class="fc-points">${c.points.filter(Boolean).map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}

@@ -235,6 +235,10 @@ select option { background: #13131B; color: var(--text); }
 .xlate td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); font-weight: 500; }
 .xlate td:nth-child(2), .xlate .to { font-family: var(--mono); }
 .xlate .to { color: var(--accent); font-weight: 600; }
+.xlate .why, .trans-table .why { font-size: 0.9rem; font-weight: 400; color: var(--text-muted); line-height: 1.5; min-width: 15rem; }
+.trans-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+.trans-table th, .trans-table td { padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+@media (max-width: 640px) { .trans-table thead { display: none; } .trans-table, .trans-table tbody, .trans-table tr, .trans-table td { display: block; width: 100%; } .trans-table td { border: none; padding: 0.15rem 0; } .trans-table tr { padding: 0.6rem 0; border-bottom: 1px solid var(--border); } }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.6rem; margin: 1.1rem 0; }
 .opt { display: flex; align-items: center; gap: 0.7rem; padding: 0.9rem 1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--card-2); cursor: pointer; font-weight: 500; transition: border-color var(--dur-1), background var(--dur-1); }
 .opt:hover { border-color: rgba(212, 255, 63, 0.5); }
@@ -297,6 +301,9 @@ textarea { width: 100%; resize: vertical; font-family: var(--mono); font-size: 0
 .hub-card .new { font-size: 0.85rem; font-weight: 500; color: var(--text-muted); border-top: 1px dashed var(--border-strong); padding-top: 0.45rem; margin-top: 0.25rem; }
 fieldset.mixed { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0.9rem 1.05rem; margin-top: 0.85rem; background: var(--card-2); }
 fieldset.mixed legend { font-weight: 600; padding: 0 0.4rem; }
+.mq-why { margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: var(--radius-md); border-left: 4px solid var(--mint); background: rgba(61, 220, 151, 0.08); font-size: 0.95rem; line-height: 1.5; }
+.mq-why.no { border-left-color: var(--red); background: rgba(255, 92, 122, 0.08); }
+.mq-why p { margin: 0.15rem 0; }
 .results { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.7rem; font-weight: 500; }
 
 .bar-row { display: grid; grid-template-columns: 220px 1fr 40px; gap: 0.7rem; align-items: center; margin-top: 0.5rem; font-weight: 500; }
@@ -503,7 +510,22 @@ body.high-contrast .popover { background: #000; border-color: #fff; }
 
 .bmap-wrap{margin:14px 0;padding:12px;border:1px solid var(--line,#e3e6ee);border-radius:14px;overflow-x:auto}
 .bmap-t{font-weight:800;margin:0 0 6px}
-.bmap{width:100%;min-width:520px;height:auto;display:block}
+.bmap{width:100%;height:auto;display:block}
+.bmap-wrap{overflow:visible}
+.bmap-box{position:relative;min-width:560px}
+.bmap-key{margin:0 0 8px}
+.bmap-hot{position:absolute;width:calc(var(--r) * 2 + 10px);height:calc(var(--r) * 2 + 10px);transform:translate(-50%,-50%);border-radius:50%;border:0;background:transparent;padding:0;cursor:help;z-index:2}
+.bmap-hot:hover,.bmap-hot:focus-visible{box-shadow:0 0 0 3px var(--c);outline:none}
+.bmap-tip{position:absolute;left:50%;transform:translateX(-50%);width:260px;padding:10px 12px;border-radius:12px;background:#0F0F17;border:1px solid var(--c);box-shadow:var(--shadow-2);text-align:left;display:none;flex-direction:column;gap:4px;font-size:0.82rem;line-height:1.4;color:var(--text);pointer-events:none;z-index:5}
+.bmap-hot.up .bmap-tip{bottom:calc(100% + 8px)}
+.bmap-hot.down .bmap-tip{top:calc(100% + 8px)}
+.bmap-hot:hover .bmap-tip,.bmap-hot:focus .bmap-tip{display:flex}
+.bmap-tip b{font-size:0.92rem}
+.bt-sub{font-family:var(--mono);font-size:0.68rem;color:var(--c);text-transform:uppercase;letter-spacing:0.04em}
+.bt-def{color:var(--text-muted)}
+.bt-f{font-family:var(--mono);font-weight:700;color:var(--accent);background:rgba(212,255,63,0.08);border-radius:8px;padding:4px 8px;align-self:flex-start}
+.bt-x{font-size:0.75rem;color:var(--text-muted)}
+@media (max-width:640px){.bmap-wrap{overflow-x:auto}}
 
 
 .bridge-hub{margin:14px 0}

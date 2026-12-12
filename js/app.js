@@ -559,11 +559,37 @@ function sourceLine(b) {
   </li>`;
 }
 
+function linkWhy(row, bridges, j, rows) {
+  const lower = t => (t ? t.charAt(0).toLowerCase() + t.slice(1) : '');
+  const typeLine = { vertical: 'Same subject, a later year: the idea grows with you.', horizontal: 'Another subject, the same year: the same maths in a different setting.', diagonal: 'Another subject, an earlier year: what you learned there carries over here.' };
+  if (j && j.map && !j.synthetic) {
+    const c = BL_CONCEPTS[j.concept] || BL_CONCEPTS[BLEngine.primaryConcept(row)] || null;
+    return rows.map(r => {
+      const hit = Object.values(BL_CONCEPTS).find(x => x.name.toLowerCase() === String(r.label).toLowerCase()) || c;
+      return `Earlier you wrote ${r.from}. Here it comes back as ${r.to}. ${hit ? `Both are ${lower(hit.name)}: ${lower(hit.idea)}` : 'The rule is the same; only the quantities change.'}`;
+    });
+  }
+  return bridges.slice(0, rows.length).map(b => {
+    const cid = b.shared[0], c = BL_CONCEPTS[cid] || { name: cid, idea: '' };
+    const st = x => (x === 'science' ? 'physics' : x);
+    const a1 = asOf(cid, st(b.row.strand)), a2 = asOf(cid, st(row.strand));
+    const more = b.shared.slice(1).map(x => (BL_CONCEPTS[x] || {}).name).filter(Boolean);
+    return [
+      `Both use ${lower(c.name)}: ${lower(c.idea)}`,
+      a1 ? `In ${b.row.chapter}: ${a1.f} (${a1.t}).` : '',
+      a2 ? `In ${row.chapter}: ${a2.f} (${a2.t}).` : `${row.chapter} uses the same rule with new quantities.`,
+      more.length ? `They also share ${more.map(lower).join(' and ')}.` : '',
+      typeLine[b.type] || ''
+    ].filter(Boolean).join(' ');
+  });
+}
+
 function translationTable() {
   const rows = BLEngine.translationRows(App.row, App.bridges, App.journey);
   if (!rows.length) return '';
-  return `<table class="xlate"><thead><tr><th>Idea</th><th>What you learned</th><th>What it becomes now</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td class="idea">${esc(r.label)}</td><td class="from" data-l="You learned">${esc(r.from)}</td><td class="to" data-l="Now it’s">${esc(r.to)}</td></tr>`).join('')}
+  const why = linkWhy(App.row, App.bridges, App.journey, rows);
+  return `<table class="xlate"><thead><tr><th>Idea</th><th>What you learned</th><th>What it becomes now</th><th>Why they connect</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td class="idea">${esc(r.label)}</td><td class="from" data-l="You learned">${esc(r.from)}</td><td class="to" data-l="Now it’s">${esc(r.to)}</td><td class="why" data-l="Why they connect">${esc(why[i] || '')}</td></tr>`).join('')}
   </tbody></table>`;
 }
 
@@ -608,6 +634,11 @@ function bridgeSteps(row, bridges, j) {
 
 function coverOf(row) { return (window.BL_COVER_FORMULAS || {})[`${row.strand}|${row.chapter}`] || null; }
 function notesOf(row) { return (window.BL_CHAPTER_NOTES || {})[row.id] || null; }
+function chapterBrief(row) {
+  const n = notesOf(row);
+  if (n) return { h: '', a: String(n.a || ''), p: n.t || [], f: n.f || [], x: n.x || null, m: n.m && n.m[0] ? n.m[0] : '' };
+  return (window.BL_CHAPTER_BRIEF || {})[row.id] || null;
+}
 function clipTxt(t, n) { t = String(t || ''); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t; }
 
 function chapterForm(row, cid) {
@@ -673,42 +704,62 @@ function bridgeMap(row, bridges) {
   const lanes = [];
   [...list.map(b => b.row.strand), row.strand].forEach(x => { if (!lanes.includes(x)) lanes.push(x); });
   const classes = [...new Set(list.map(b => b.row.cls))].sort((a, b) => a - b);
-  const colW = 150, padL = 70, padT = 34;
+  const colW = 170, padL = 84, padT = 40, gap = 64;
   const stack = {};
   list.forEach(b => { const k = b.row.cls + '|' + b.row.strand; stack[k] = (stack[k] || 0) + 1; });
   const laneH = {};
-  lanes.forEach(st => { const m = Math.max(1, ...list.filter(b => b.row.strand === st).map(b => stack[b.row.cls + '|' + b.row.strand])); laneH[st] = 70 + (m - 1) * 46; });
+  lanes.forEach(st => { const m = Math.max(1, ...list.filter(b => b.row.strand === st).map(b => stack[b.row.cls + '|' + b.row.strand])); laneH[st] = 96 + (m - 1) * gap; });
   const laneTop = {};
   let acc = padT;
   lanes.forEach(st => { laneTop[st] = acc; acc += laneH[st]; });
-  const W = padL + (classes.length + 1) * colW, H = acc + 8;
+  const W = padL + (classes.length + 1) * colW, H = acc + 10;
   const cx = c => padL + (c === 'target' ? classes.length : classes.indexOf(c)) * colW + colW / 2;
-  const cy = st => laneTop[st] + 26;
+  const cy = st => laneTop[st] + 34;
   const cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+  const lower = t => (t ? t.charAt(0).toLowerCase() + t.slice(1) : '');
+  const st0 = x => (x === 'science' ? 'physics' : x);
+  const weight = b => {
+    const near = 1 - Math.min(1, (row.cls - b.row.cls) / 8);
+    const v = b.shared.length * 0.55 + near * 0.6 + (b.type === 'vertical' ? 0.15 : 0);
+    return v >= 1.4 ? 3 : v >= 0.95 ? 2 : 1;
+  };
   const used = {};
   const nodes = list.map(b => {
     const k = b.row.cls + '|' + b.row.strand;
     const off = used[k] = (used[k] || 0) + 1;
-    return { b, x: cx(b.row.cls), y: cy(b.row.strand) + (off - 1) * 46 };
+    return { b, w: weight(b), x: cx(b.row.cls), y: cy(b.row.strand) + (off - 1) * gap };
   });
   const tx = cx('target'), ty = cy(row.strand);
   const col = st => strandInfo(st).color;
+  const WL = { 1: 'light link', 2: 'medium link', 3: 'strong link' };
   let svg = `<svg class="bmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of earlier chapters that connect to ${esc(row.chapter)}">`;
   lanes.forEach(st => {
     svg += `<rect x="0" y="${laneTop[st] + 2}" width="${W}" height="${laneH[st] - 6}" rx="10" fill="${col(st)}" opacity="0.07"/><text x="10" y="${cy(st) + 4}" font-size="12" font-weight="700" fill="${col(st)}">${esc(strandInfo(st).name)}</text>`;
   });
-  classes.forEach(c => { svg += `<text x="${cx(c)}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${c}</text>`; });
-  svg += `<text x="${tx}" y="18" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${row.cls} · now</text>`;
+  classes.forEach(c => { svg += `<text x="${cx(c)}" y="20" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${c}</text>`; });
+  svg += `<text x="${tx}" y="20" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor" opacity="0.65">Class ${row.cls} · now</text>`;
   nodes.forEach(n => {
     const mx = (n.x + tx) / 2;
-    svg += `<path d="M${n.x + 10} ${n.y} C ${mx} ${n.y}, ${mx} ${ty}, ${tx - 14} ${ty}" fill="none" stroke="${TYPE_COLOR[n.b.type] || '#888'}" stroke-width="3" opacity="0.85"/>`;
+    const r = 8 + n.w * 4;
+    const c = TYPE_COLOR[n.b.type] || '#888';
+    svg += `<path class="bmap-edge" d="M${n.x + r} ${n.y} C ${mx} ${n.y}, ${mx} ${ty}, ${tx - 22} ${ty}" fill="none" stroke="${c}" stroke-width="${1.5 + n.w * 1.8}" stroke-linecap="round" opacity="${0.35 + n.w * 0.2}"/>`;
   });
   nodes.forEach(n => {
-    const c = col(n.b.row.strand);
-    svg += `<g><title>Class ${n.b.row.cls} ${esc(strandInfo(n.b.row.strand).name)}: ${esc(n.b.row.chapter)}</title><circle cx="${n.x}" cy="${n.y}" r="10" fill="${c}"/><text x="${n.x}" y="${n.y + 24}" font-size="11" text-anchor="middle" fill="currentColor">${esc(cut(n.b.row.chapter, 22))}</text></g>`;
+    const c = col(n.b.row.strand), r = 8 + n.w * 4;
+    svg += `<g><circle cx="${n.x}" cy="${n.y}" r="${r + 5}" fill="${c}" opacity="0.15"/><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${c}"/><text x="${n.x}" y="${n.y + 4}" font-size="11" font-weight="800" text-anchor="middle" fill="#0A0A0F">${n.w}</text><text x="${n.x}" y="${n.y + r + 15}" font-size="11" text-anchor="middle" fill="currentColor">${esc(cut(n.b.row.chapter, 24))}</text></g>`;
   });
-  svg += `<g><circle cx="${tx}" cy="${ty}" r="14" fill="${col(row.strand)}" stroke="#fff" stroke-width="3"/><text x="${tx}" y="${ty + 30}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${esc(cut(row.chapter, 22))}</text></g></svg>`;
-  return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}${typeLegend(list)}</div>`;
+  svg += `<g><circle cx="${tx}" cy="${ty}" r="30" fill="${col(row.strand)}" opacity="0.15"/><circle cx="${tx}" cy="${ty}" r="20" fill="${col(row.strand)}" stroke="#fff" stroke-width="3"/><text x="${tx}" y="${ty + 5}" font-size="13" font-weight="800" text-anchor="middle" fill="#0A0A0F">★</text><text x="${tx}" y="${ty + 38}" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">${esc(cut(row.chapter, 24))}</text></g></svg>`;
+  const pct = (x, y) => `left:${((x / W) * 100).toFixed(2)}%;top:${((y / H) * 100).toFixed(2)}%`;
+  const tip = (x, y, r, head, sub, def, f, extra, c) => `<button type="button" class="bmap-hot ${y / H < 0.5 ? 'down' : 'up'}" style="${pct(x, y)};--r:${r}px;--c:${c}" aria-label="${esc(head)}"><span class="bmap-tip" role="tooltip"><b>${esc(head)}</b><span class="bt-sub">${esc(sub)}</span>${def ? `<span class="bt-def">${esc(def)}</span>` : ''}${f ? `<span class="bt-f">${esc(f)}</span>` : ''}${extra ? `<span class="bt-x">${esc(extra)}</span>` : ''}</span></button>`;
+  let hots = nodes.map(n => {
+    const cid = n.b.shared[0], c = BL_CONCEPTS[cid] || {};
+    const a = asOf(cid, st0(n.b.row.strand));
+    const def = c.name ? `${c.name}: ${c.idea}${a ? ` Here, ${a.t}.` : ''}` : '';
+    return tip(n.x, n.y, 8 + n.w * 4, n.b.row.chapter, `Class ${n.b.row.cls} ${strandInfo(n.b.row.strand).name} · ${TYPE_NAME[n.b.type]} bridge · ${WL[n.w]}`, def, chapterForm(n.b.row, cid), n.b.shared.length > 1 ? `Shares ${n.b.shared.length} ideas: ${n.b.shared.map(x => lower((BL_CONCEPTS[x] || {}).name || x)).join(', ')}` : '', col(n.b.row.strand));
+  }).join('');
+  const nt = notesOf(row), hc = hubConcept(row, list) || BLEngine.primaryConcept(row), hcc = BL_CONCEPTS[hc] || {};
+  hots += tip(tx, ty, 20, row.chapter, `Class ${row.cls} ${strandInfo(row.strand).name} · you are here`, nt ? clipTxt(nt.a, 150) : hcc.name ? `${hcc.name}: ${hcc.idea}` : '', chapterForm(row, hc), `${list.length} earlier chapter${list.length === 1 ? '' : 's'} feed into this one`, col(row.strand));
+  return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p><p class="muted small bmap-key">Bigger node and thicker line = stronger link (more shared ideas, closer in time). The number is the link strength, 1 to 3. Hover or tap any node for its idea and formula.</p><div class="bmap-box">${svg}${hots}</div>${typeLegend(list)}</div>`;
 }
 
 function cap(t) { return t && !/^[A-Za-z](\s|,|$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
@@ -939,6 +990,7 @@ function renderBridge() {
     const d = App.diag, fix = j.fix[d.verdict] || j.fix.idea;
     const concept = BL_CONCEPTS[BLEngine.primaryConcept(App.row)] || { name: App.row.chapter, idea: '' };
     const rows = BLEngine.translationRows(App.row, App.bridges, j).slice(0, 4);
+    const whyRows = linkWhy(App.row, App.bridges, j, rows);
     html += `<div class="panel explain-card">
       <p class="eyebrow">Full explanation</p>
       <h3>Here it is, step by step</h3>
@@ -949,7 +1001,7 @@ function renderBridge() {
       <ol>${fix.steps.map(x => `<li>${esc(x.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
       <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
-      <table class="trans-table"><thead><tr><th></th><th>Before</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <table class="trans-table"><thead><tr><th></th><th>Before</th><th>Here</th><th>Why they are linked</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td class="why">${esc(whyRows[i] || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${deeperBlock(App.row)}
       <p class="muted">${currentUserProfile.isGuest ? 'Guests don’t have a teacher linked, so no note was sent.' : 'Your teacher has been sent a short note so they can follow up.'}</p>
       ${guestNudge('Sign up with your class code so your teacher can help next time.')}
@@ -1333,11 +1385,26 @@ function buildRefresh(row, j, cause, d, after) {
   return { title: lesson ? lesson.title : concept.name, stages: ['You know this', 'Old → new', 'See it', 'Worked example', 'Recap'], actions: out };
 }
 
-function explainerScene(row, cid) {
-  if (/gravitation/i.test(row.chapter)) return 'orbit';
-  if (/bonding|molecular structure/i.test(row.chapter)) return 'vsepr';
-  if (cid === 'area-under-graph' || (row.strand === 'maths' && /integral|area under/i.test(row.chapter))) return 'riemann';
-  return 'board';
+function explainerScene(row, cid, toF) {
+  const st = row.strand === 'science' ? 'physics' : row.strand;
+  if (/gravitation/i.test(row.chapter)) return { scene: 'orbit' };
+  if (/bonding|molecular structure/i.test(row.chapter)) return { scene: 'vsepr' };
+  if (cid === 'area-under-graph' || (row.strand === 'maths' && /integral|area under/i.test(row.chapter))) return { scene: 'riemann' };
+  const own = ['newton-laws', 'energy-conservation', 'concentration', 'mole', 'inverse-proportion'].find(c => (row.concepts || []).includes(c));
+  if (own) cid = own;
+  const lab = toF || '';
+  if (['direct-proportion', 'slope-rate', 'linear-graphs'].includes(cid)) {
+    const [xl, yl] = axisLabels(cid, st);
+    return { scene: 'graph', set: { k: 2, c: cid === 'linear-graphs' ? 2 : 0, xl, yl, lab } };
+  }
+  if (cid === 'inverse-proportion') return { scene: 'inverse', set: { k: 12, lab } };
+  if (cid === 'newton-laws') return { scene: 'forces', set: { k: 10, lab: 'F = m × a' } };
+  if (cid === 'energy-conservation') return { scene: 'energy', set: { lab: own ? 'PE + KE = constant' : lab } };
+  if (cid === 'mole' || cid === 'concentration') return { scene: 'beaker', set: { k: 3, lab: 'n = c × V' } };
+  if (cid === 'ratio') return { scene: 'bars', set: { f: [2, 3], lab } };
+  if (cid === 'percentage') return { scene: 'bars', set: { f: [1, 3], lab } };
+  if (cid === 'probability') return { scene: 'bars', set: { f: [1, 5], lab } };
+  return { scene: 'board' };
 }
 
 function buildExplainer(row, j, cause, d, after) {
@@ -1359,17 +1426,60 @@ function buildExplainer(row, j, cause, d, after) {
   const join = a => a.filter(Boolean).map(sent).join(' ');
   const beats = [];
   beats.push({ say: join([hook[1], d && fix ? d.misconception || fix.why.replace('{source}', sourceName()) : `Today: ${row.chapter}`]) });
+  const sc = explainerScene(row, cid, toF);
+  const pic = sc.scene !== 'board';
   const said = sources.length ? `You have met this before, in ${sources.map(b => `Class ${b.row.cls} ${b.row.chapter}`).join(', and ')}. ${sources.length > 1 ? 'They all use' : 'It uses'} ${concept.name.toLowerCase()}` : `The idea underneath is ${concept.name.toLowerCase()}`;
   const morph = fromF && toF && fromF !== toF ? `You know the shape ${speakable(fromF)}. Here it becomes ${speakable(toF)}` : toF ? `Here it is written ${speakable(toF)}` : '';
-  beats.push({ say: join([said, `${row.chapter} is the same idea in new clothes`, morph, a2 ? cap(a2.t) : concept.idea]), eq: [fromF && fromF !== toF ? fromF : '', toF ? (fromF && fromF !== toF ? `→ ${toF}` : toF) : '', a2 ? cap(a2.t) : ''].filter(Boolean) });
+  beats.push({ say: join([said, `${row.chapter} is the same idea in new clothes`, morph, a2 ? cap(a2.t) : concept.idea]), eq: pic ? null : [fromF && fromF !== toF ? fromF : '', toF ? (fromF && fromF !== toF ? `→ ${toF}` : toF) : '', a2 ? cap(a2.t) : ''].filter(Boolean) });
   const ex = q ? { q: q.t, steps: q.sol } : exampleItem(row);
   const steps = ex && ex.steps && ex.steps.length ? ex.steps : fix ? fix.steps.map(x => x.replace('{source}', sourceName())) : [a2 && a2.ex ? `For example: ${a2.ex}` : 'Write what is given, then solve for the unknown'];
   const intro = d && d.qText ? (d.verdict === 'gone' ? `The answer is ${d.right}. Here is the path` : `You picked ${d.answer}. The answer is ${d.right}. Here is the path`) : ex && ex.q ? `Try one. ${ex.q}` : 'Here is how it works';
   beats.push({ say: join([intro, ...steps.slice(0, 5).map(speakable), !q && ex && ex.a ? `So the answer is ${ex.a}` : '']), eq: steps.slice(0, 6) });
   const whatIf = q && q.alt ? `What if you forget the bridge? ${altText(q.alt)}` : n && n.m && n.m[0] ? `What if you rush it? A common slip: ${n.m[0]}` : fix ? `What if it goes wrong? ${fix.h}` : `What if the numbers change? ${a2 && a2.ex ? `For example: ${a2.ex}` : 'The same rule still holds'}`;
-  beats.push({ say: join([whatIf, concept.idea ? `Remember: ${concept.idea}` : '']) });
+  const seen = { graph: 'What if the constant doubles? Watch the line get steeper. At every x, y is now twice as big', inverse: 'What if x doubles? Watch y halve. The shaded area, x times y, stays exactly the same', forces: 'What if the mass doubles, with the same push? Watch the block. The acceleration halves', energy: 'What if there is friction? Watch the red bar. Some energy turns into heat, but the total never changes', beaker: 'What if the volume doubles at the same strength? Watch the beaker. The number of moles doubles too', bars: 'What if the whole doubles? Every part doubles with it, so the share stays the same' }[sc.scene];
+  beats.push({ say: join([seen || whatIf, seen ? whatIf.replace(/^What if[^?]*\?\s*/, '') : '', concept.idea ? `Remember: ${concept.idea}` : '']) });
   const tip = n && n.m && n.m[0] ? `Avoid: ${n.m[0]}` : fix ? fix.h : 'Write what is given, solve for the unknown, check the unit';
   beats.push({ say: join([`${concept.name}: ${concept.idea}`, toF ? `Here it is ${speakable(toF)}` : '', tip, after === 'retry' ? 'Now two fresh questions to lock it in' : 'Nice. That is the idea']) });
+  const ch = chapterBrief(row);
+  if (ch) {
+    const first = s => (String(s || '').match(/^.*?[.!?](\s|$)/) || [String(s || '')])[0].trim();
+    const fs = (ch.f || []).filter(x => x && x[0]);
+    const main = fs[0] || null;
+    const fit = { forces: /force|motion|friction|newton/i, energy: /energy|work|power|oscillation/i, beaker: /mole|solution|concentration|atom|matter|pure|basic concepts/i, bars: /fraction|half|halves|share|part|tenth|times|multiply|multiple|prime|comparing|probability|decimal/i, graph: /motion|graph|coordinate|progression|sequence|straight|derivative|continuity|mechanical|current/i };
+    const scene = fit[sc.scene] && !fit[sc.scene].test(row.chapter) ? 'board' : sc.scene;
+    const cpic = scene !== 'board';
+    const cseen = scene === sc.scene ? seen : '';
+    const pts = (ch.p || []).slice(0, 3);
+    const cb = [];
+    cb.push({ say: join([ch.h, d && fix ? d.misconception || fix.why.replace('{source}', sourceName()) : '', `Today: ${row.chapter}`, ch.a]) });
+    const near = sources.filter(b => b.shared.some(c => c !== 'units'));
+    const link = near.length ? `You have already met part of this, in ${near.slice(0, 2).map(b => `Class ${b.row.cls} ${b.row.chapter}`).join(' and ')}` : '';
+    const spoken = fs.slice(0, 2).filter(([fo]) => !pts.some(p => p.includes(fo)));
+    cb.push({ say: join(['Here are the key ideas', ...pts.map(speakable), ...spoken.map(([fo, m]) => `${speakable(fo)}${m ? `: ${m}` : ''}`), link]), eq: cpic ? null : fs.slice(0, 3).map(x => x[0]) });
+    const cx = q ? { q: q.t, a: '', steps: q.sol } : ch.x ? { q: ch.x[0], a: ch.x[1], steps: ch.x[2] || [] } : null;
+    if (cx && cx.steps && cx.steps.length) {
+      const lead = d && d.qText ? (d.verdict === 'gone' ? `The answer is ${d.right}. Here is the path` : `You picked ${d.answer}. The answer is ${d.right}. Here is the path`) : `Try one. ${cx.q}`;
+      const told = cx.a && String(cx.steps[Math.min(cx.steps.length, 5) - 1]).includes(cx.a);
+      cb.push({ say: join([lead, ...cx.steps.slice(0, 5).map(speakable), cx.a && !told ? `So the answer is ${cx.a}` : '']), eq: [cx.q && !q ? clipTxt(cx.q, 60) : '', ...cx.steps.slice(0, 5)].filter(Boolean) });
+    } else cb.push({ say: join(['Here is how to use it', main ? `Start from ${speakable(main[0])}` : '', 'Write what is given, then solve for the unknown']) });
+    const slip = ch.m ? `What if you rush it? A common slip: ${ch.m}` : 'What if the numbers change? The same rule still holds';
+    cb.push({ say: join([cseen || slip, cseen ? slip.replace(/^What if[^?]*\?\s*/, '') : '']) });
+    const chTip = ch.m ? `Avoid: ${ch.m}` : tip;
+    cb.push({ say: join([`${row.chapter} in one line: ${first(ch.a)}`, main ? `Remember ${speakable(main[0])}` : '', chTip, after === 'retry' ? 'Now two fresh questions to lock it in' : 'Nice. That is the chapter']) });
+    return {
+      id: `refresh-${row.id}`,
+      subject: rowSt,
+      label: strandInfo(row.strand).name,
+      cls: row.cls,
+      chapter: row.chapter,
+      title: row.chapter,
+      scene,
+      set: scene === sc.scene ? sc.set || {} : {},
+      terms: [row.chapter, ...fs.slice(0, 2).map(x => x[1] || x[0])].filter(Boolean),
+      beats: cb.map(b => ({ say: b.say, eq: b.eq && b.eq.length ? b.eq : undefined })),
+      recap: { f: main ? main[0] : (toF || concept.form), s: first(ch.a), u: main && main[1] ? cap(main[1]) : '', tip: chTip }
+    };
+  }
   return {
     id: `refresh-${row.id}`,
     subject: rowSt,
@@ -1377,7 +1487,8 @@ function buildExplainer(row, j, cause, d, after) {
     cls: row.cls,
     chapter: row.chapter,
     title: lesson ? lesson.title : concept.name,
-    scene: explainerScene(row, cid),
+    scene: sc.scene,
+    set: sc.set || {},
     terms: [concept.name, row.chapter],
     beats: beats.map(b => ({ say: b.say, eq: b.eq && b.eq.length ? b.eq : undefined })),
     recap: { f: toF || concept.form, s: `${concept.name}: ${concept.idea}`, u: a2 ? cap(a2.t) : '', tip }
@@ -1424,6 +1535,8 @@ function openPractice() {
 function launchGame(type) {
   const bank = BLEngine.bankFor(App.row, App.journey) || window.BL_BANKS['direct-proportion'];
   window.BL_GAME_POOL = bank;
+  const gid = [App.journey && App.journey.concept, ...(App.row.concepts || [])].find(c => c && BL_CONCEPTS[c] && BL_BANKS[BL_CONCEPTS[c].bank] === bank);
+  window.BL_GAME_CTX = gid ? { name: BL_CONCEPTS[gid].name, form: BL_CONCEPTS[gid].form } : null;
   window.BLGameHooks = {
     onStar: () => {},
     onFinish: () => {},
@@ -1482,18 +1595,26 @@ function clusterHub(c, members, progress) {
     </div>`;
 }
 
+function clusterWhy(q, pick) {
+  const right = q.o.find(o => o[1] === 'ok') || [''];
+  const mine = q.o[pick];
+  if (mine && mine[1] === 'ok') return `<div class="mq-why ok"><b>✓ Right.</b> ${esc(q.why || '')}</div>`;
+  return `<div class="mq-why no">${mine ? `<p><b>✗ You picked “${esc(mine[0])}”.</b> ${esc(mine[2] || '')}</p>` : ''}<p><b>Answer: ${esc(right[0])}.</b> ${esc(q.why || '')}</p></div>`;
+}
+
 function renderCluster() {
   const c = BL_CLUSTERS[App.cluster];
   const progress = BLDB.getProgress(currentUserProfile);
   const body = $('cluster-body');
   const members = c.members.map(m => ({ ...m, row: findClusterRow(m, c.cls) }));
+  const picks = App.clusterResult ? App.clusterPicks : null;
   body.innerHTML = `
     ${clusterHub(c, members, progress)}
     <div class="actions"><button class="btn btn-blue" type="button" onclick="playCluster()">▶ Watch the cluster video</button></div>
     <form class="panel" onsubmit="submitCluster(event)">
       <p class="eyebrow">Mixed check · one question per subject</p>
       ${c.checks.map((q, qi) => `<fieldset class="mixed"><legend><span class="dot" style="background:${strandInfo(q.strand).color}"></span>${esc(strandInfo(q.strand).name)}: ${esc(q.t)}</legend>
-        <div class="options">${q.o.map((o, i) => `<label class="opt"><input type="radio" name="mq${qi}" value="${i}" required><span>${esc(o[0])}</span></label>`).join('')}</div></fieldset>`).join('')}
+        <div class="options">${q.o.map((o, i) => `<label class="opt"><input type="radio" name="mq${qi}" value="${i}" required${picks && picks[qi] === i ? ' checked' : ''}><span>${esc(o[0])}</span></label>`).join('')}</div>${picks ? clusterWhy(q, picks[qi]) : ''}</fieldset>`).join('')}
       <div class="actions"><button class="btn btn-green" type="submit">Check all ${c.checks.length}</button></div>
     </form>
     <div id="cluster-result">${App.clusterResult || ''}</div>`;
@@ -1514,8 +1635,47 @@ function clusterLesson(c) {
   };
 }
 
+function buildClusterExplainer(c) {
+  const ms = c.members;
+  const names = ms.map(m => strandInfo(m.strand).name);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const sc = c.concept === 'balance' ? { scene: 'energy', set: { lab: c.core } } : explainerScene({ strand: 'maths', chapter: c.title }, c.concept, c.core);
+  const pic = sc.scene !== 'board';
+  const hook = HOOKS[c.concept] || ['💡', c.idea];
+  const sent = s => { const t = String(s || '').trim(); return t ? (/[.!?]$/.test(t) ? t : t + '.') : ''; };
+  const join = a => a.filter(Boolean).map(sent).join(' ');
+  const seen = { graph: 'Watch the line. Double the constant and the line gets steeper, but it is still the same rule', energy: 'Watch the bars. Energy moves between kinds, and with friction some becomes heat, but the total never changes', bars: 'Watch the bar. Double the whole and every part doubles with it, so the share stays the same', inverse: 'Watch the shaded area. x doubles, y halves, and the product stays the same' }[sc.scene];
+  const beats = [
+    { say: join([hook[1], `This one idea, ${c.title.toLowerCase()}, shows up in ${list}`, 'Learn it once and you can use it in every one of them']) },
+    { say: join([`The core rule is ${speakable(c.core)}. ${c.idea}`, ...ms.map(m => `In ${strandInfo(m.strand).name}, ${m.chapter}, it is ${speakable(m.formula)}, and the constant is ${m.k}`)]), eq: pic ? null : [c.core, ...ms.map(m => `${strandInfo(m.strand).name}: ${m.formula}`)] },
+    { say: join(['Now the same rule, worked three ways', ...ms.map(m => `${strandInfo(m.strand).name}: ${speakable(m.example)}`)]), eq: ms.map(m => `${strandInfo(m.strand).name}: ${m.example}`).slice(0, 6) },
+    { say: join([seen || 'What if you rush it? Each subject has its own trap', ...ms.filter(m => m.mistake).map(m => `In ${strandInfo(m.strand).name}: ${m.mistake}`)]) },
+    { say: join([`${c.title}: ${c.idea}`, `One rule, ${speakable(c.core)}, in ${list}`, 'Now try the mixed check: one question per subject']) }
+  ];
+  return {
+    id: `cluster-${App.cluster}`,
+    subject: 'maths',
+    label: 'Concept cluster',
+    cls: c.cls,
+    chapter: names.join(' · '),
+    title: c.title,
+    scene: sc.scene,
+    set: sc.set || {},
+    terms: [c.title, ...names],
+    beats: beats.map(b => ({ say: b.say, eq: b.eq && b.eq.length ? b.eq : undefined })),
+    recap: { f: c.core, s: c.idea, u: ms.map(m => m.formula).join('   ·   '), tip: ms[0] && ms[0].mistake ? ms[0].mistake : 'Learn the rule once, then spot it in every subject.' }
+  };
+}
+
 function playCluster() {
   const c = BL_CLUSTERS[App.cluster];
+  if (typeof BLExplain !== 'undefined' && BLExplain.run) {
+    const done = () => { renderCluster(); switchView('view-cluster'); };
+    App.watchId = null;
+    restoringRoute = true;
+    try { switchView('view-watch'); } finally { restoringRoute = false; }
+    if (BLExplain.run(buildClusterExplainer(c), done)) return;
+  }
   const lesson = clusterLesson(c);
   const spec = {
     title: lesson.title,
@@ -1533,6 +1693,7 @@ function playCluster() {
 function submitCluster(ev) {
   ev.preventDefault();
   const c = BL_CLUSTERS[App.cluster];
+  App.clusterPicks = c.checks.map((q, qi) => { const v = document.querySelector(`input[name="mq${qi}"]:checked`); return v ? Number(v.value) : -1; });
   const results = c.checks.map((q, qi) => {
     const v = document.querySelector(`input[name="mq${qi}"]:checked`);
     const kind = v ? q.o[Number(v.value)][1] : 'gone';
@@ -1548,7 +1709,7 @@ function submitCluster(ev) {
   App.clusterResult = `<div class="panel ${allOk ? 'ok-card' : 'diag-card'}">
     <h3>${allOk ? 'One idea, three subjects. Done.' : 'Here is where the transfer slipped'}</h3>
     <ul class="results">${results.map(r => `<li><span class="dot" style="background:${strandInfo(r.strand).color}"></span><b>${esc(strandInfo(r.strand).name)}</b>: ${r.kind === 'ok' ? '✓ transferred' : esc(CAUSE_LABEL[r.kind])}</li>`).join('')}</ul>
-    ${allOk ? '' : '<p class="lead">Open that subject’s chapter from the home screen for a focused refresh.</p>'}
+    ${allOk ? '' : '<p class="lead">The explanation for each question is right under it, above. Open that subject’s chapter for a focused refresh.</p>'}
   </div>`;
   if (allOk) playJingleSound(); else playGentleTrySound();
   renderCluster();

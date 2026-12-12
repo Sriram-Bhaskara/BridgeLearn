@@ -49,6 +49,7 @@ const gameState = {
   poolIndex: 0,
   currentQ: null,
   locked: false,
+  slid: false,
   finished: false
 };
 
@@ -212,6 +213,8 @@ function adaptGameDifficulty(wasCorrect) {
 
 function gamePromptNode(question) {
   const prompt = gameEl('div', 'game-prompt');
+  const ctx = window.BL_GAME_CTX;
+  if (ctx && ctx.form) prompt.appendChild(gameEl('span', 'game-rule', `Bridge: ${ctx.name} · ${ctx.form}`));
   const text = gameEl('p', 'game-question');
   text.innerHTML = formatInteractiveEmojis(question.q);
   const say = gameEl('button', 'btn btn-speak', '🔊 Read');
@@ -415,12 +418,55 @@ function renderClimbRound(board, question) {
   board.appendChild(wrap);
 }
 
+function gameWhy(question, option) {
+  const e = (window.BL_GAME_WHY || {})[question.q] || null;
+  return { why: e ? e.why : '', wrong: e && e.wrong ? e.wrong[option] || '' : '' };
+}
+
+function markGameOptions(question, option) {
+  document.querySelectorAll('#game-board [data-option]').forEach(el => {
+    el.classList.add('is-locked');
+    if (el.dataset.option === question.a) el.classList.add('opt-right');
+    else if (el.dataset.option === option) el.classList.add('opt-wrong');
+  });
+}
+
+function showGameExplain(question, option, ok) {
+  const board = document.getElementById('game-board');
+  const wrap = board && board.firstElementChild;
+  if (!wrap) return;
+  const info = gameWhy(question, option);
+  const card = gameEl('div', `game-explain ${ok ? 'good' : 'bad'}`);
+  card.setAttribute('role', 'status');
+  const head = gameEl('p', 'ge-head', ok ? `✅ Right: ${question.a}` : `❌ Not quite. You picked “${option}”.`);
+  card.appendChild(head);
+  if (!ok && info.wrong) card.appendChild(gameEl('p', 'ge-wrong', info.wrong));
+  const right = gameEl('p', 'ge-why');
+  right.innerHTML = `${ok ? '<b>Why it works:</b> ' : `<b>The answer is ${esc(question.a)}.</b> `}${esc(info.why || 'Check each step against the rule in the question.')}`;
+  card.appendChild(right);
+  if (!ok && gameState.type === 'climb' && gameState.slid) card.appendChild(gameEl('p', 'ge-note', 'You slid down one step. Get the next one right to climb back.'));
+  const done = gameState.step >= GAME_INFO[gameState.type].goal;
+  const next = gameEl('button', 'btn btn-green ge-next', done ? 'Finish round →' : 'Next question →');
+  next.type = 'button';
+  next.onclick = () => {
+    if (gameState.finished) return;
+    if (gameState.step >= GAME_INFO[gameState.type].goal) finishGameRound();
+    else renderGameRound();
+  };
+  card.appendChild(next);
+  wrap.appendChild(card);
+  setTimeout(() => { card.scrollIntoView({ behavior: fx.calm() ? 'auto' : 'smooth', block: 'nearest' }); next.focus({ preventScroll: true }); }, 60);
+}
+
 function handleGameAnswer(option, node) {
   if (gameState.locked || gameState.finished || !gameState.currentQ) return;
   const question = gameState.currentQ;
+  gameState.locked = true;
+  gameState.slid = false;
+  const ok = option === question.a;
+  markGameOptions(question, option);
 
-  if (option === question.a) {
-    gameState.locked = true;
+  if (ok) {
     gameState.step++;
     gameState.starsWon++;
     gameState.streak++;
@@ -432,19 +478,13 @@ function handleGameAnswer(option, node) {
     setGameFeedback(`✅ ${praise}`, 'good');
     celebrateGameCorrect(node);
     adaptGameDifficulty(true);
-    updateGameHud();
-
-    setTimeout(() => {
-      if (gameState.finished) return;
-      if (gameState.step >= GAME_INFO[gameState.type].goal) finishGameRound();
-      else renderGameRound();
-    }, 780);
   } else {
     gameState.misses++;
     gameState.totalMisses++;
     gameState.streak = 0;
     adaptGameDifficulty(false);
     playGentleTrySound();
+    speak('Not quite.');
     wobbleGameNode(node);
     if (gameState.type === 'balloon' && node) node.classList.add('deflate');
     if (gameState.type === 'feed' && node) {
@@ -456,21 +496,14 @@ function handleGameAnswer(option, node) {
         setTimeout(() => { face.classList.remove('panda-spit'); setPandaMood('happy'); }, 900);
       }
     }
-    if (gameState.type === 'climb') puffClimbDust();
-    const stage = document.getElementById('game-stage');
-    if (stage && node && node.getBoundingClientRect) {
-      const nr = node.getBoundingClientRect();
-      const sr = stage.getBoundingClientRect();
-      fx.float(stage, nr.left - sr.left + nr.width / 2, nr.top - sr.top, '💛', 'soft');
+    if (gameState.type === 'climb') {
+      puffClimbDust();
+      if (gameState.step > 0) { gameState.step--; gameState.slid = true; setTimeout(rebuildClimbLadder, 350); }
     }
-    if (gameState.misses >= 2) {
-      markGameHint();
-      setGameFeedback('Almost! The right answer is glowing. 💛', 'soft');
-    } else {
-      setGameFeedback('Good try! Have another look. 🌱', 'soft');
-    }
-    updateGameHud();
+    setGameFeedback('Read why below, then carry on.', 'soft');
   }
+  updateGameHud();
+  showGameExplain(question, option, ok);
 }
 
 function celebrateGameCorrect(node) {
@@ -549,14 +582,6 @@ function wobbleGameNode(node) {
   node.classList.remove('game-wobble');
   void node.offsetWidth;
   node.classList.add('game-wobble');
-}
-
-function markGameHint() {
-  const question = gameState.currentQ;
-  if (!question) return;
-  document.querySelectorAll('#game-board [data-option]').forEach(el => {
-    if (el.dataset.option === question.a) el.classList.add('hint-glow');
-  });
 }
 
 function spawnConfetti(container, x, y, count) {

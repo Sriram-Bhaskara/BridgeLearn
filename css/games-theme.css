@@ -77,3 +77,19 @@
   .panda-zone { padding: 0.7rem; }
   .panda-face { transform: scale(0.72); margin: -1.2rem 0; }
 }
+
+.game-prompt { flex-wrap: wrap; }
+.game-rule { flex-basis: 100%; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.03em; color: var(--accent); }
+.game-explain { margin-top: 0.75rem; padding: 0.9rem 1.1rem; border-radius: 18px; background: rgba(19, 19, 27, 0.96); border: 1px solid var(--border-strong); border-left: 5px solid var(--mint); color: var(--text); display: flex; flex-direction: column; gap: 0.35rem; text-align: left; }
+.game-explain.bad { border-left-color: var(--red); }
+.game-explain p { margin: 0; line-height: 1.5; }
+.ge-head { font-weight: 800; font-size: 1.05rem; }
+.ge-wrong { color: #FFB3C1; }
+.ge-why { color: var(--text); }
+.ge-note { color: var(--orange); font-size: 0.9rem; }
+.ge-next { align-self: flex-start; margin-top: 0.35rem; }
+#game-board .is-locked { cursor: default; }
+#game-board .opt-right { box-shadow: 0 0 0 3px var(--mint), 0 0 26px rgba(61, 220, 151, 0.45) !important; }
+#game-board .opt-wrong { box-shadow: 0 0 0 3px var(--red) !important; opacity: 0.75; }
+#game-board .pop-balloon.opt-right, #game-board .pop-balloon.opt-wrong { box-shadow: none !important; }
+#game-board .pop-balloon.opt-right .balloon-label { outline: 3px solid var(--mint); border-radius: 10px; }

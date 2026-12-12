@@ -3,7 +3,7 @@ const BLExplain = (() => {
   const NAMES = { physics: 'Physics', chemistry: 'Chemistry', maths: 'Mathematics' };
   const BEAT_NAMES = ['Hook', 'Breakdown', 'Derivation', 'What if', 'Recap'];
   const SPEEDS = [0.75, 1, 1.25, 1.5];
-  const SCENE_LIST = ['orbit', 'vsepr', 'riemann', 'board'];
+  const SCENE_LIST = ['orbit', 'vsepr', 'riemann', 'graph', 'inverse', 'forces', 'energy', 'beaker', 'bars', 'board'];
   const WPS = 2.55;
   const STORE = 'bl-explain-scripts';
   const PREFS = 'bl-explain-prefs';
@@ -40,7 +40,8 @@ const BLExplain = (() => {
     if (!s || typeof s !== 'object') return out;
     const f = nums(s.f, 4);
     if (f && f.length) out.f = f;
-    ['a', 'b', 'r0'].forEach(k => { const v = Number(s[k]); if (s[k] != null && Number.isFinite(v)) out[k] = v; });
+    ['a', 'b', 'r0', 'k', 'c'].forEach(k => { const v = Number(s[k]); if (s[k] != null && Number.isFinite(v)) out[k] = v; });
+    ['xl', 'yl', 'lab'].forEach(k => { const v = str(s[k], 40); if (v) out[k] = v; });
     return out;
   }
 
@@ -659,22 +660,269 @@ const BLExplain = (() => {
         if (drawTo >= 1) label(g, 'y = f(x)', X0(xmax) - 6, Y0(f(xmax)) - fs * 1.2, '#FFFFFF', fs, 'right');
       }
     },
+    graph: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, b, col, last } = s;
+        const k = s.set.k || 2, c = s.set.c || 0;
+        let kk = k;
+        if (bi === 3) kk = k * (1 + ease(clamp(lt / (b.dur * 0.7), 0, 1)));
+        const ymax = Math.ceil((k * 2 * 5 + c) / 5) * 5;
+        const ax = plot(g, 5, ymax, s.set.xl || 'x', s.set.yl || 'y', bi === 0 ? clamp(lt / 1.2, 0, 1) : 1);
+        const { X0, Y0, fs, ctx } = ax;
+        const grow = bi === 0 ? clamp((lt - 1.5) / 3, 0, 1) : 1;
+        if (bi === 3) { ctx.setLineDash([6, 6]); poly2(g, [[X0(0), Y0(c)], [X0(5), Y0(k * 5 + c)]], '#FFFFFF', 1.5, 0.35); ctx.setLineDash([]); }
+        poly2(g, [[X0(0), Y0(c)], [X0(5 * grow), Y0(kk * 5 * grow + c)]], col, 3.5, 1, 14);
+        for (let x = 1; x <= 5 * grow + 1e-6; x++) dot2(g, X0(x), Y0(kk * x + c), '#FFFFFF', col);
+        const tri = bi === 1 || bi === 2 || last ? clamp((lt - 1.2) / 1.2, 0, 1) : bi === 3 ? 1 : 0;
+        if (tri) {
+          const x1 = 1, x2 = 3, y1 = kk * x1 + c, y2 = kk * x2 + c;
+          poly2(g, [[X0(x1), Y0(y1)], [X0(x2), Y0(y1)]], '#FFD166', 2.5, tri);
+          poly2(g, [[X0(x2), Y0(y1)], [X0(x2), Y0(y2)]], '#4DD0E1', 2.5, tri);
+          label(g, `run ${x2 - x1}`, (X0(x1) + X0(x2)) / 2, Y0(y1) + fs * 1.2, '#FFD166', fs, 'center', tri);
+          label(g, `rise ${+(y2 - y1).toFixed(1)}`, X0(x2) + 10, (Y0(y1) + Y0(y2)) / 2, '#4DD0E1', fs, 'left', tri);
+          s.readout = `slope = rise ÷ run = ${+(y2 - y1).toFixed(1)} ÷ ${x2 - x1} = ${+kk.toFixed(2)}`;
+        }
+        if (bi === 3) s.readout = `k: ${k} → ${+kk.toFixed(2)}   ·   bigger k, steeper line, y grows faster`;
+        if (c && grow >= 1) label(g, `starts at ${c}`, X0(0) + 10, Y0(c) - fs, '#DDE3F0', fs, 'left', 0.85);
+        if (s.set.lab) label(g, s.set.lab, ax.L, ax.T - fs * 1.8, '#FFFFFF', fs * 1.15, 'left', grow);
+      }
+    },
+    inverse: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, col } = s;
+        const k = s.set.k || 12;
+        const ax = plot(g, 6, k, s.set.xl || 'x', s.set.yl || 'y', bi === 0 ? clamp(lt / 1.2, 0, 1) : 1);
+        const { X0, Y0, fs, ctx } = ax;
+        const grow = bi === 0 ? clamp((lt - 1.5) / 3, 0, 1) : 1;
+        const pts = [];
+        for (let i = 0; i <= 120 * grow; i++) { const x = 1 + (5 * i) / 120; pts.push([X0(x), Y0(k / x)]); }
+        poly2(g, pts, col, 3.5, 1, 14);
+        if (bi === 0 && grow < 1) return;
+        const x = bi === 3 ? 2 + 2 * ease(clamp(lt / 4, 0, 1)) : 1.6 + 3 * (0.5 - 0.5 * Math.cos(lt * 0.5));
+        const y = k / x;
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = col;
+        ctx.fillRect(X0(0), Y0(y), X0(x) - X0(0), Y0(0) - Y0(y));
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(X0(0), Y0(y), X0(x) - X0(0), Y0(0) - Y0(y));
+        ctx.globalAlpha = 1;
+        if (bi === 3) { const x0 = 2, y0 = k / 2; ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.strokeRect(X0(0), Y0(y0), X0(x0) - X0(0), Y0(0) - Y0(y0)); ctx.setLineDash([]); }
+        dot2(g, X0(x), Y0(y), '#FFFFFF', col);
+        label(g, `area = ${k}`, (X0(0) + X0(x)) / 2, (Y0(0) + Y0(y)) / 2, '#FFFFFF', fs, 'center', 0.9);
+        s.readout = bi === 3 ? `x doubles 2 → ${x.toFixed(1)}   ·   y halves ${(k / 2).toFixed(1)} → ${y.toFixed(1)}   ·   x × y still ${k}` : `x × y = ${x.toFixed(2)} × ${y.toFixed(2)} = ${k}`;
+        if (s.set.lab) label(g, s.set.lab, ax.L, ax.T - fs * 1.8, '#FFFFFF', fs * 1.15, 'left');
+      }
+    },
+    forces: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, col } = s;
+        const ctx = g.ctx, W = g.W, H = g.H, fs = Math.max(11, W * 0.013);
+        const F = s.set.k || 10;
+        const m = bi === 3 ? (ease(clamp(lt / 3, 0, 1)) + 1) * 2 : 2;
+        const a = F / m;
+        const gy = H * 0.68;
+        ctx.strokeStyle = 'rgba(220,228,245,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(W * 0.06, gy); ctx.lineTo(W * 0.94, gy); ctx.stroke();
+        for (let i = 0; i < 30; i++) { const x = W * 0.06 + i * W * 0.03; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x - 10, gy + 10); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+        const moving = bi === 1 || bi === 3 || bi === 4;
+        const run = moving ? (calm() ? 0.4 : ((0.5 * a * Math.pow(lt % 4, 2)) / 40) % 1) : 0;
+        const size = Math.max(H * 0.14, fs * 3.4) * Math.sqrt(m / 2);
+        ctx.font = `600 ${fs}px 'JetBrains Mono', ui-monospace, monospace`;
+        const bw = Math.max(size * 1.3, ctx.measureText(`m = ${m.toFixed(1)} kg`).width + 16);
+        const bx = W * 0.18 + run * W * 0.36, by = gy - size;
+        const grd = ctx.createLinearGradient(bx, by, bx, gy);
+        grd.addColorStop(0, '#2A3550');
+        grd.addColorStop(1, '#141A28');
+        ctx.fillStyle = grd;
+        glow(ctx, col, 12);
+        ctx.fillRect(bx, by, bw, size);
+        noGlow(ctx);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, size);
+        label(g, `m = ${m.toFixed(1)} kg`, bx + bw / 2, by + size / 2, '#FFFFFF', fs, 'center');
+        const cx = bx + bw / 2, cy = by + size / 2;
+        const fa = bi === 0 ? clamp((lt - 1.5) / 1.5, 0, 1) : 1;
+        const len = W * 0.12;
+        arrow2(g, bx + bw, cy, bx + bw + len * fa, cy, '#FF9A3D', 4, fa);
+        label(g, `F = ${F} N`, bx + bw + len * fa + 8, cy, '#FF9A3D', fs, 'left', fa);
+        const vf = bi === 0 ? clamp((lt - 4) / 1.2, 0, 1) : 1;
+        arrow2(g, cx, by, cx, by - H * 0.12, '#4DD0E1', 3, vf);
+        label(g, 'N', cx + 10, by - H * 0.1, '#4DD0E1', fs, 'left', vf);
+        arrow2(g, cx, gy, cx, gy + H * 0.12, '#B388FF', 3, vf);
+        label(g, 'mg', cx + 10, gy + H * 0.1, '#B388FF', fs, 'left', vf);
+        if (moving && !calm()) for (let i = 1; i <= 3; i++) { ctx.globalAlpha = 0.12 * (4 - i); ctx.fillStyle = col; ctx.fillRect(bx - i * 14, by + size * 0.15, 6, size * 0.7); }
+        ctx.globalAlpha = 1;
+        if (bi >= 1) s.readout = `N and mg cancel   ·   net force ${F} N   ·   a = F ÷ m = ${F} ÷ ${m.toFixed(1)} = ${a.toFixed(2)} m/s²`;
+        if (bi === 3) s.readout = `same push, mass ${m.toFixed(1)} kg   ·   a = ${a.toFixed(2)} m/s²   ·   double the mass, half the acceleration`;
+        if (s.set.lab) label(g, s.set.lab, W * 0.06, H * 0.12, '#FFFFFF', fs * 1.15, 'left');
+      }
+    },
+    energy: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, col } = s;
+        const ctx = g.ctx, W = g.W, H = g.H, fs = Math.max(11, W * 0.013);
+        const L = W * 0.1, R = W * 0.66, T = H * 0.22, B = H * 0.78;
+        const cx = (L + R) / 2, hw = (R - L) / 2;
+        const Yt = u => B - (B - T) * u * u;
+        ctx.strokeStyle = 'rgba(220,228,245,0.7)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i <= 80; i++) { const u = -1 + (2 * i) / 80; const x = cx + u * hw, y = Yt(u); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        ctx.stroke();
+        const fric = bi === 3;
+        const amp = fric ? Math.max(0.15, Math.exp(-lt * 0.12)) : 0.92;
+        const start = bi === 0 ? clamp((lt - 1.5) / 2, 0, 1) : 1;
+        const u = start < 1 ? -0.92 : -amp * Math.cos(calm() ? 0 : lt * 1.4);
+        const x = cx + u * hw, y = Yt(u);
+        const r = H * 0.035;
+        ctx.fillStyle = '#FFFFFF';
+        glow(ctx, col, 16);
+        ctx.beginPath(); ctx.arc(x, y - r, r, 0, Math.PI * 2); ctx.fill();
+        noGlow(ctx);
+        const total = 0.92 * 0.92, pe = u * u, ke = Math.max(0, amp * amp - u * u), heat = total - amp * amp;
+        const bars = [['PE', pe, '#B388FF'], ['KE', ke, col], ...(fric ? [['heat', heat, '#FF5A5A']] : []), ['total', total, '#FFFFFF']];
+        const bx = W * 0.74, bw = W * 0.03, base = H * 0.78, sc = (H * 0.5) / total;
+        bars.forEach(([n, v, c], i) => {
+          const xx = bx + i * bw * 1.6;
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = c;
+          glow(ctx, c, 8);
+          ctx.fillRect(xx, base - v * sc, bw, v * sc);
+          noGlow(ctx);
+          ctx.globalAlpha = 1;
+          label(g, n, xx + bw / 2, base + 14, '#DDE3F0', fs * 0.9, 'center');
+        });
+        s.readout = fric ? 'friction turns some energy into heat   ·   PE + KE + heat stays the same' : `PE ${Math.round((pe / total) * 100)}%  +  KE ${Math.round((ke / total) * 100)}%  =  100%   ·   total stays the same`;
+        if (s.set.lab) label(g, s.set.lab, W * 0.06, H * 0.12, '#FFFFFF', fs * 1.15, 'left');
+      }
+    },
+    beaker: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, col, t } = s;
+        const ctx = g.ctx, W = g.W, H = g.H, fs = Math.max(11, W * 0.013);
+        const c = s.set.k || 3;
+        const V = bi === 3 ? 1 + ease(clamp(lt / 3, 0, 1)) : 1;
+        const bx = W * 0.32, bw = W * 0.26, bt = H * 0.18, bb = H * 0.8;
+        const fill = bi === 0 ? clamp((lt - 1) / 2.5, 0, 1) : 1;
+        const level = bb - (bb - bt) * 0.38 * V * fill;
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = col;
+        ctx.fillRect(bx, level, bw, bb - level);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(220,228,245,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(bx - 8, bt); ctx.lineTo(bx, bt + 6); ctx.lineTo(bx, bb); ctx.lineTo(bx + bw, bb); ctx.lineTo(bx + bw, bt + 6); ctx.lineTo(bx + bw + 8, bt); ctx.stroke();
+        for (let i = 1; i <= 4; i++) { const y = bb - (bb - bt) * 0.19 * i; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(bx + bw - 18, y); ctx.lineTo(bx + bw, y); ctx.stroke(); label(g, `${(i * 0.5).toFixed(1)} L`, bx + bw + 14, y, '#9AA3B8', fs * 0.85, 'left', 0.8); }
+        ctx.globalAlpha = 1;
+        const n = Math.round(c * V * 6 * fill);
+        let seed = 3;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        for (let i = 0; i < n; i++) {
+          const px = bx + 10 + rnd() * (bw - 20) + (calm() ? 0 : Math.sin(t * 0.9 + i) * 4);
+          const py = level + 10 + rnd() * Math.max(1, bb - level - 20) + (calm() ? 0 : Math.cos(t * 0.7 + i * 1.3) * 3);
+          ctx.fillStyle = i % 6 ? col : '#FFFFFF';
+          ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        label(g, '6 dots = 1 mol', bx, bb + fs * 1.8, '#9AA3B8', fs * 0.9, 'left', 0.85);
+        if (bi >= 1) s.readout = `n = c × V = ${c} mol/L × ${V.toFixed(2)} L = ${(c * V).toFixed(2)} mol`;
+        if (bi === 3) s.readout = `same strength, ${V.toFixed(2)} L   ·   n = ${(c * V).toFixed(2)} mol   ·   double the volume, double the moles`;
+        if (s.set.lab) label(g, s.set.lab, W * 0.06, H * 0.1, '#FFFFFF', fs * 1.15, 'left');
+      }
+    },
+    bars: {
+      threeD: false,
+      draw(g, s) {
+        const { bi, lt, col } = s;
+        const ctx = g.ctx, W = g.W, H = g.H, fs = Math.max(11, W * 0.013);
+        const parts = s.set.f && s.set.f.length >= 2 ? s.set.f.slice(0, 2).map(v => Math.max(1, Math.round(v))) : [2, 3];
+        const total = parts[0] + parts[1];
+        const scale = bi === 3 ? 1 + ease(clamp(lt / 3, 0, 1)) : 1;
+        const n = total * (bi === 3 ? 2 : 1);
+        const L = W * 0.1, R = W * 0.9, y = H * 0.42, h = H * 0.14;
+        const cw = (R - L) / n;
+        const shown = bi === 0 ? Math.floor(clamp((lt - 1) / 4, 0, 1) * n) : n;
+        for (let i = 0; i < shown; i++) {
+          const first = (i % total) < parts[0];
+          const c = first ? col : '#B388FF';
+          ctx.globalAlpha = 0.8;
+          ctx.fillStyle = c;
+          glow(ctx, c, 8);
+          ctx.fillRect(L + i * cw + 3, y, cw - 6, h);
+          noGlow(ctx);
+          ctx.globalAlpha = 1;
+        }
+        label(g, `${parts[0] * (bi === 3 ? 2 : 1)} parts`, L + (parts[0] * cw * (bi === 3 ? 2 : 1)) / 2, y + h + fs * 1.6, col, fs, 'center', shown >= n ? 1 : 0);
+        label(g, `${parts[1] * (bi === 3 ? 2 : 1)} parts`, R - (parts[1] * cw * (bi === 3 ? 2 : 1)) / 2, y + h + fs * 1.6, '#B388FF', fs, 'center', shown >= n ? 1 : 0);
+        label(g, `the whole: ${n} equal parts`, (L + R) / 2, y - fs * 1.8, '#DDE3F0', fs, 'center', shown >= n ? 1 : 0);
+        const p = parts[0] / total;
+        s.readout = bi === 3 ? `double the whole (×${scale.toFixed(1)})   ·   the share stays ${parts[0]}/${total}` : `${parts[0]} : ${parts[1]}   ·   share of the first = ${parts[0]}/${total} = ${(p * 100).toFixed(0)}%`;
+        if (s.set.lab) label(g, s.set.lab, L, H * 0.14, '#FFFFFF', fs * 1.15, 'left');
+      }
+    },
     board: {
-      threeD: true, yaw: 0.4, pitch: 0.55,
-      unit: g => g.H / 5,
+      threeD: false,
       draw(g, s) {
         const { t, col } = s;
-        stars(g, t, col);
-        for (let i = -4; i <= 4; i++) {
-          poly(g, [[i * 0.5, -1.1, -2], [i * 0.5, -1.1, 2]], col, 1, 0.22);
-          poly(g, [[-2, -1.1, i * 0.5], [2, -1.1, i * 0.5]], col, 1, 0.22);
-        }
-        const pts = [];
-        for (let i = 0; i <= 120; i++) { const x = -2 + (4 * i) / 120; pts.push([x, -0.4 + 0.45 * Math.sin(x * 2 + t * 0.8), 0]); }
-        poly(g, pts, col, 2.5, 0.85, 12);
+        const gg = makeG(g.ctx, g.W, g.H, t * 0.02, 0.2, 1, g.H / 5);
+        stars(gg, t, col);
       }
     }
   };
+
+  function plot(g, xmax, ymax, xl, yl, alpha) {
+    const ctx = g.ctx;
+    const L = g.W * 0.14, R = g.W * 0.8, T = g.H * 0.18, B = g.H * 0.8;
+    const X0 = x => L + (x / xmax) * (R - L);
+    const Y0 = y => B - (y / ymax) * (B - T);
+    const fs = Math.max(11, g.W * 0.013);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 10; i++) { const x = L + ((R - L) * i) / 10; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, B); ctx.stroke(); }
+    for (let i = 0; i <= 6; i++) { const y = T + ((B - T) * i) / 6; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(220,228,245,0.7)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(L, B); ctx.lineTo(R + 10, B); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(L, B + 6); ctx.lineTo(L, T - 10); ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (let i = 1; i <= xmax; i++) label(g, String(i), X0(i), B + fs * 1.1, '#9AA3B8', fs * 0.85, 'center', alpha * 0.8);
+    label(g, String(ymax), L - 8, T, '#9AA3B8', fs * 0.85, 'right', alpha * 0.8);
+    label(g, xl, R + 14, B, '#C7CFDF', fs, 'left', alpha);
+    label(g, yl, L, T - fs * 0.6 - 4, '#C7CFDF', fs, 'center', alpha);
+    return { X0, Y0, L, R, T, B, fs, ctx };
+  }
+
+  function poly2(g, pts, col, w, alpha, blur) {
+    const ctx = canvasCtx(g, alpha);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (blur) glow(ctx, col, blur);
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.stroke();
+    noGlow(ctx);
+    ctx.globalAlpha = 1;
+  }
+
+  function dot2(g, x, y, fill, col) {
+    const ctx = g.ctx;
+    ctx.fillStyle = fill;
+    glow(ctx, col, 10);
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    noGlow(ctx);
+  }
 
   function geometry(morph, ell) {
     const CUBE = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];

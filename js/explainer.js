@@ -1001,7 +1001,69 @@ const BLExplain = (() => {
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
+    if (sc === SCENES.board) guy(ctx, W, H, X.t, col, X.playing);
     hud(bi, b, lt, st.readout);
+  }
+
+  function guy(ctx, W, H, t, col, talk) {
+    const still = calm();
+    const s = H / 380;
+    const walk = still ? 0 : Math.sin(t * 0.45) * W * 0.014;
+    const bob = still || !talk ? 0 : Math.abs(Math.sin(t * 1.8)) * 2 * s;
+    const step = still || !talk ? 0 : Math.sin(t * 0.9) * 0.14;
+    const wave = talk && !still ? Math.sin(t * 3.2) : 0;
+    const skin = '#F2C59B';
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.translate(W * 0.915 + walk, H * 0.8 - bob);
+    ctx.scale(s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 17, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2B3245';
+    ctx.lineWidth = 6;
+    [[-4, step], [4, -step]].forEach(([lx, a]) => {
+      const fx = lx + Math.sin(a) * 28;
+      ctx.beginPath(); ctx.moveTo(lx, -30); ctx.lineTo(fx, -3); ctx.stroke();
+      ctx.fillStyle = '#10141F';
+      ctx.beginPath(); ctx.ellipse(fx - 3, -1, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    const arm = (sx, a1, a2) => {
+      const ex = sx + Math.cos(a1) * 14, ey = -55 + Math.sin(a1) * 14;
+      const hx = ex + Math.cos(a2) * 13, hy = ey + Math.sin(a2) * 13;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(sx, -55); ctx.lineTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(hx, hy, 3.2, 0, Math.PI * 2); ctx.fill();
+    };
+    arm(7, Math.PI / 2 - 0.15, Math.PI / 2 - 0.05);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-11, -62, 22, 34, 8); else ctx.rect(-11, -62, 22, 34);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(-1, -60, 2, 30);
+    if (talk) arm(-7, Math.PI + 0.35 + 0.12 * wave, Math.PI + 0.15 + 0.3 * wave);
+    else arm(-7, Math.PI / 2 + 0.15, Math.PI / 2 + 0.05);
+    const nod = talk && !still ? Math.sin(t * 5) * 0.8 : 0;
+    ctx.fillStyle = skin;
+    ctx.fillRect(-3, -67, 6, 6);
+    ctx.beginPath(); ctx.arc(0, -77 + nod, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2A1D14';
+    ctx.beginPath(); ctx.arc(0, -79 + nod, 12.6, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, -84 + nod, 7, 4, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1A1A22';
+    const blink = !still && t % 4.2 < 0.12;
+    [-6, 1].forEach(ex => {
+      if (blink) ctx.fillRect(ex - 1.8, -77 + nod, 3.6, 0.9);
+      else { ctx.beginPath(); ctx.arc(ex, -77 + nod, 1.6, 0, Math.PI * 2); ctx.fill(); }
+    });
+    ctx.fillStyle = '#6B2E2E';
+    const open = talk && !still ? 0.8 + Math.abs(Math.sin(t * 11)) * 2.2 : 0.8;
+    ctx.beginPath(); ctx.ellipse(-3, -70 + nod, 2.6, open, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function setKey(k, v) { if (X.keys[k] === v) return false; X.keys[k] = v; return true; }
@@ -1083,6 +1145,7 @@ const BLExplain = (() => {
       X.t = X.total;
       pause();
       if (X.onDone && X.el.back) { X.el.back.className = 'btn btn-green'; X.el.back.textContent = 'Continue →'; X.el.back.focus({ preventScroll: true }); }
+      ended();
       return;
     }
     X.t = nt;
@@ -1130,6 +1193,37 @@ const BLExplain = (() => {
     if (X.playing) { const bi = beatAt(X.t); narrate(bi, timerIdx(bi)); } else hush();
   }
 
+  function doubtCtx(s) {
+    const row = chapterRows().find(r => r.cls === s.cls && r.strand === s.subject && r.chapter.toLowerCase() === String(s.chapter).toLowerCase());
+    const n = row ? (window.BL_CHAPTER_NOTES || {})[row.id] : null;
+    const r = s.recap || {};
+    return {
+      cls: s.cls, subject: s.label || NAMES[s.subject], chapter: s.chapter, topic: s.title,
+      about: n ? n.a : '',
+      points: [...s.beats.map(b => b.say), ...(r.tip ? [`Exam tip: ${r.tip}`] : [])],
+      terms: n ? n.k : [],
+      formulas: [...(r.f ? [[r.f, [r.s, r.u].filter(Boolean).join('. ')]] : []), ...(n ? n.f : [])],
+      mistakes: n ? n.m : [],
+      topics: n ? n.t : [],
+      example: n ? n.x : null,
+      onReplay: () => { seek(0); play(); }
+    };
+  }
+
+  function ended() {
+    if (typeof BLDoubt === 'undefined' || !X.el.root || !X.s) return;
+    if (X.enclave) toggleEnclave(false);
+    const slot = X.el.root.querySelector('.xp-doubt');
+    if (!slot || slot.firstElementChild) return;
+    X.doubt = BLDoubt.mount(slot, doubtCtx(X.s), {
+      speak: prefs.voice && tts,
+      speakGreeting: true,
+      title: 'The explanation is done. Any doubts?',
+      greet: `That’s the end of the explanation of ${X.s.title}. Do you have a doubt? Tap the mic and ask me out loud, or type it.`
+    });
+    if (!X.onDone) setTimeout(() => slot.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60);
+  }
+
   function toggleEnclave(on) {
     X.enclave = on == null ? !X.enclave : on;
     document.body.classList.toggle('xp-enclave', X.enclave);
@@ -1159,6 +1253,8 @@ const BLExplain = (() => {
   }
 
   function player(s) {
+    if (X.doubt && typeof BLDoubt !== 'undefined') BLDoubt.close(X.doubt);
+    X.doubt = null;
     X.s = s;
     const prep = prepare(s);
     X.beats = prep.beats;
@@ -1204,6 +1300,7 @@ const BLExplain = (() => {
         </div>
       </div>
       <p class="xp-note">${tts ? '' : 'Read aloud is not available in this browser, so follow the captions. '}Space plays or pauses · ← → skip 5 s · F for enclave · C for captions · M mutes.</p>
+      <div class="xp-doubt"></div>
     </div>`;
     const q = sel => root.querySelector(sel);
     X.el = {
@@ -1290,7 +1387,7 @@ const BLExplain = (() => {
 
   function onKey(e) {
     if (!X.open || !X.s) return;
-    if (e.target.closest && e.target.closest('input, select, textarea, .xp-modal')) return;
+    if (e.target.closest && e.target.closest('input, select, textarea, .xp-modal, .dq')) return;
     const k = e.key;
     if ((k === ' ' || k === 'Enter') && e.target.closest && e.target.closest('button')) return;
     if (k === ' ' || k === 'k') { e.preventDefault(); act('toggle'); }
@@ -1435,6 +1532,8 @@ Write maths in Unicode (², √, θ, Σ, ∫, ₀), never LaTeX.`;
     hush();
     if (X.enclave) toggleEnclave(false);
     closeModal();
+    if (X.doubt && typeof BLDoubt !== 'undefined') BLDoubt.close(X.doubt);
+    X.doubt = null;
   }
 
   function show(id) {

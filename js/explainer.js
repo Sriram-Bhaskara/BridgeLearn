@@ -835,6 +835,7 @@ const BLExplain = (() => {
       X.t = X.total;
       pause();
       if (X.onDone && X.el.back) { X.el.back.className = 'btn btn-green'; X.el.back.textContent = 'Continue →'; X.el.back.focus({ preventScroll: true }); }
+      ended();
       return;
     }
     X.t = nt;
@@ -882,6 +883,37 @@ const BLExplain = (() => {
     if (X.playing) { const bi = beatAt(X.t); narrate(bi, timerIdx(bi)); } else hush();
   }
 
+  function doubtCtx(s) {
+    const row = chapterRows().find(r => r.cls === s.cls && r.strand === s.subject && r.chapter.toLowerCase() === String(s.chapter).toLowerCase());
+    const n = row ? (window.BL_CHAPTER_NOTES || {})[row.id] : null;
+    const r = s.recap || {};
+    return {
+      cls: s.cls, subject: s.label || NAMES[s.subject], chapter: s.chapter, topic: s.title,
+      about: n ? n.a : '',
+      points: [...s.beats.map(b => b.say), ...(r.tip ? [`Exam tip: ${r.tip}`] : [])],
+      terms: n ? n.k : [],
+      formulas: [...(r.f ? [[r.f, [r.s, r.u].filter(Boolean).join('. ')]] : []), ...(n ? n.f : [])],
+      mistakes: n ? n.m : [],
+      topics: n ? n.t : [],
+      example: n ? n.x : null,
+      onReplay: () => { seek(0); play(); }
+    };
+  }
+
+  function ended() {
+    if (typeof BLDoubt === 'undefined' || !X.el.root || !X.s) return;
+    if (X.enclave) toggleEnclave(false);
+    const slot = X.el.root.querySelector('.xp-doubt');
+    if (!slot || slot.firstElementChild) return;
+    X.doubt = BLDoubt.mount(slot, doubtCtx(X.s), {
+      speak: prefs.voice && tts,
+      speakGreeting: true,
+      title: 'The explanation is done. Any doubts?',
+      greet: `That’s the end of the explanation of ${X.s.title}. Do you have a doubt? Tap the mic and ask me out loud, or type it.`
+    });
+    if (!X.onDone) setTimeout(() => slot.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 60);
+  }
+
   function toggleEnclave(on) {
     X.enclave = on == null ? !X.enclave : on;
     document.body.classList.toggle('xp-enclave', X.enclave);
@@ -911,6 +943,8 @@ const BLExplain = (() => {
   }
 
   function player(s) {
+    if (X.doubt && typeof BLDoubt !== 'undefined') BLDoubt.close(X.doubt);
+    X.doubt = null;
     X.s = s;
     const prep = prepare(s);
     X.beats = prep.beats;
@@ -956,6 +990,7 @@ const BLExplain = (() => {
         </div>
       </div>
       <p class="xp-note">${tts ? '' : 'Read aloud is not available in this browser, so follow the captions. '}Space plays or pauses · ← → skip 5 s · F for enclave · C for captions · M mutes.</p>
+      <div class="xp-doubt"></div>
     </div>`;
     const q = sel => root.querySelector(sel);
     X.el = {
@@ -1042,7 +1077,7 @@ const BLExplain = (() => {
 
   function onKey(e) {
     if (!X.open || !X.s) return;
-    if (e.target.closest && e.target.closest('input, select, textarea, .xp-modal')) return;
+    if (e.target.closest && e.target.closest('input, select, textarea, .xp-modal, .dq')) return;
     const k = e.key;
     if ((k === ' ' || k === 'Enter') && e.target.closest && e.target.closest('button')) return;
     if (k === ' ' || k === 'k') { e.preventDefault(); act('toggle'); }
@@ -1187,6 +1222,8 @@ Write maths in Unicode (², √, θ, Σ, ∫, ₀), never LaTeX.`;
     hush();
     if (X.enclave) toggleEnclave(false);
     closeModal();
+    if (X.doubt && typeof BLDoubt !== 'undefined') BLDoubt.close(X.doubt);
+    X.doubt = null;
   }
 
   function show(id) {

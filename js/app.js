@@ -56,6 +56,7 @@ function switchView(id) {
   id = g;
   if (id !== 'view-lesson') App.lessonActive = false;
   if (id !== 'view-watch') BLExplain.leave();
+  if (id !== 'view-bridge' && App.doubt && typeof BLDoubt !== 'undefined') { BLDoubt.close(App.doubt); App.doubt = null; }
   VIEWS.forEach(v => { const n = $(v); if (n) n.classList.toggle('hidden', v !== id); });
   if (id !== 'view-lesson') {
     BLLesson.stop();
@@ -473,16 +474,54 @@ function solutionBlock(q) {
   if (!q || !q.sol) return '';
   const l = q.link;
   const right = (q.o.find(o => o[1] === 'ok') || [''])[0];
-  return `<div class="solve">
+  const n = q.sol.length;
+  return `<div class="solve sv" data-at="1" data-n="${n}">
     <h4>How to solve it</h4>
     <p class="solve-q">${esc(q.t)}</p>
-    <p class="solve-a">Answer: <b>${esc(right)}</b></p>
-    ${l ? `<p class="solve-link" style="--c:${TYPE_COLOR[l.type] || '#888'}"><span class="sl-t"><b>${esc(TYPE_NAME[l.type] || '')} bridge</b> · ${esc(l.from)}</span><span>${esc(l.text)}</span></p>` : ''}
-    <p class="solve-h">Using the bridge</p>
-    <ol>${q.sol.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
-    ${q.alt ? `<p class="solve-h">Or without it</p><p class="solve-alt">${esc(altText(q.alt))}</p>` : ''}
+    ${l ? `<p class="solve-link sv-link" style="--c:${TYPE_COLOR[l.type] || '#888'}"><span class="sl-t"><b>${esc(TYPE_NAME[l.type] || '')} bridge</b> · ${esc(l.from)}</span><span>${esc(l.text)}</span></p>` : ''}
+    <div class="sv-head"><p class="solve-h">Using the bridge · step <b class="sv-now">1</b> of ${n}</p><div class="sv-bar" aria-hidden="true"><span style="width:${100 / n}%"></span></div></div>
+    <ol class="sv-steps" aria-live="polite">${q.sol.map((x, i) => `<li class="sv-step ${i ? 'sv-wait' : 'sv-cur'}"><span class="sv-n" aria-hidden="true">${i + 1}</span><span class="sv-t">${esc(x)}</span><span class="sv-ph">What comes next? Think first, then tap <b>Next step</b>.</span></li>`).join('')}</ol>
+    <div class="sv-ans"><button type="button" class="sv-peek" onclick="svAnswer(this)">🔒 The answer is hidden. Try it yourself, then tap to check.</button><p class="solve-a">✓ Answer: <b>${esc(right)}</b></p></div>
+    <div class="actions sv-nav">
+      <button type="button" class="btn sv-back" onclick="svStep(this, -1)" disabled>← Back</button>
+      <button type="button" class="btn btn-green sv-next" onclick="svStep(this, 1)">${n > 1 ? 'Next step →' : 'Show the answer'}</button>
+      <button type="button" class="btn sv-all" onclick="svAll(this)">Show all steps</button>
+    </div>
+    ${q.alt ? `<details class="sv-alt"><summary>Or solve it without the bridge</summary><p class="solve-alt">${esc(altText(q.alt))}</p></details>` : ''}
   </div>`;
 }
+
+function svPaint(box, end) {
+  const n = Number(box.dataset.n), at = Number(box.dataset.at);
+  box.querySelectorAll('.sv-step').forEach((li, i) => {
+    li.classList.toggle('sv-wait', i >= at);
+    li.classList.toggle('sv-done', i < at - 1);
+    li.classList.toggle('sv-cur', i === at - 1);
+  });
+  box.querySelector('.sv-now').textContent = String(at);
+  box.querySelector('.sv-bar span').style.width = `${(at / n) * 100}%`;
+  box.querySelector('.sv-back').disabled = at <= 1;
+  const nx = box.querySelector('.sv-next');
+  if (end) { svReveal(box); nx.textContent = '✓ Solved'; nx.disabled = true; box.querySelector('.sv-all').classList.add('hidden'); }
+  else { nx.textContent = at === n - 1 ? 'Last step →' : at >= n ? 'Show the answer' : 'Next step →'; nx.disabled = false; box.querySelector('.sv-all').classList.remove('hidden'); }
+}
+
+function svStep(btn, d) {
+  const box = btn.closest('.sv');
+  const n = Number(box.dataset.n), at = Number(box.dataset.at);
+  if (d > 0 && at >= n) { svPaint(box, true); return; }
+  box.dataset.at = String(Math.max(1, Math.min(n, at + d)));
+  svPaint(box, box.querySelector('.sv-ans').classList.contains('shown') && Number(box.dataset.at) >= n);
+}
+
+function svAll(btn) {
+  const box = btn.closest('.sv');
+  box.dataset.at = box.dataset.n;
+  svPaint(box, true);
+}
+
+function svAnswer(btn) { svReveal(btn.closest('.sv')); }
+function svReveal(box) { box.querySelector('.sv-ans').classList.add('shown'); }
 
 function synthJourney(row, bridges) {
   if (!bridges.length) return null;
@@ -586,6 +625,73 @@ function typeLegend(list) {
   const present = new Set(list.map(b => b.type));
   const text = { vertical: 'Vertical bridge: same subject, earlier year', horizontal: 'Horizontal bridge: another subject, same year', diagonal: 'Diagonal bridge: another subject, earlier year' };
   return `<ul class="type-legend">${['vertical', 'horizontal', 'diagonal'].map(t => `<li class="${present.has(t) ? '' : 'off'}"><i style="background:${TYPE_COLOR[t]}"></i>${text[t]}</li>`).join('')}</ul>`;
+}
+
+function flowSpec(row, end, endFn) {
+  const n = notesOf(row), j = App.journey, s = strandInfo(row.strand), bridges = App.bridges || [];
+  const cid = hubConcept(row, bridges) || (j && j.concept) || (bridges[0] && bridges[0].shared[0]) || (row.concepts || [])[0];
+  const c = BL_CONCEPTS[cid];
+  const picked = [], seen = new Set();
+  const pick = strict => bridges.filter(b => !cid || b.shared.includes(cid)).sort((x, y) => y.row.cls - x.row.cls).forEach(b => {
+    if (picked.length >= 3 || picked.includes(b) || (strict && seen.has(b.row.strand))) return;
+    picked.push(b); seen.add(b.row.strand);
+  });
+  pick(true);
+  pick(false);
+  const sources = picked.map(b => ({
+    tag: `Class ${b.row.cls} · ${strandInfo(b.row.strand).name}`,
+    title: b.row.chapter,
+    form: cid ? chapterForm(b.row, cid) : b.row.f,
+    type: `${TYPE_NAME[b.type]} bridge`,
+    color: TYPE_COLOR[b.type],
+    more: `${TYPE_LABEL[b.type]}. Shared idea: ${b.shared.map(x => (BL_CONCEPTS[x] || {}).name || x).join(', ')}.`
+  }));
+  const cov = coverOf(row);
+  return {
+    color: s.color,
+    tag: `This chapter · Class ${row.cls} ${s.name}`,
+    chapter: row.chapter,
+    about: n ? n.a : j ? j.lead : c ? `${row.chapter} uses ${c.name.toLowerCase()}. ${c.idea}` : '',
+    sources,
+    idea: c && sources.length ? { name: c.name, form: c.form, text: c.idea } : null,
+    topics: n ? n.t : j && j.next ? j.next : fallbackNext(row),
+    formulas: n ? n.f : cov ? cov.map(f => [f, '']) : row.f ? [[row.f, '']] : [],
+    mistakes: n ? n.m : [],
+    example: n ? n.x : null,
+    end,
+    endFn
+  };
+}
+
+function flowChart(row, end, endFn) { return typeof BLFlow === 'undefined' ? '' : BLFlow.html(flowSpec(row, end, endFn)); }
+
+function focusDoubt() {
+  const i = document.querySelector('#doubt-slot .dq-in');
+  if (!i) return;
+  i.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  i.focus({ preventScroll: true });
+}
+
+function doubtCtx() {
+  const row = App.row, j = App.journey, d = App.diag, n = notesOf(row), q = solQ(d);
+  const fix = j.fix[d.verdict] || j.fix.idea;
+  const cid = j.concept || BLEngine.primaryConcept(row), c = BL_CONCEPTS[cid];
+  const right = q ? (q.o.find(o => o[1] === 'ok') || [''])[0] : d.right;
+  const cov = coverOf(row);
+  const link = q && q.link ? `${TYPE_NAME[q.link.type] || ''} bridge from ${q.link.from}: ${q.link.text}` : '';
+  return {
+    cls: row.cls, subject: row.subject, chapter: row.chapter, topic: row.chapter,
+    about: n ? n.a : j.lead,
+    idea: c ? `${c.name}: ${c.idea}` : '',
+    points: [fix.h, fix.why.replace('{source}', sourceName()), ...fix.steps.map(x => x.replace('{source}', sourceName()))],
+    topics: n ? n.t : j.next || [],
+    terms: n ? n.k : [],
+    formulas: n ? n.f : cov ? cov.map(f => [f, '']) : [],
+    mistakes: n ? n.m : [],
+    example: n ? n.x : null,
+    question: q ? { t: q.t, a: right, steps: q.sol } : d.qText ? { t: d.qText, a: d.right, steps: [] } : null,
+    bridge: link || (j.map || []).map(m => `${m[0]}: ${m[1]} → ${m[2]}`).join('; ')
+  };
 }
 
 function showBridgeTab(t) {
@@ -897,6 +1003,8 @@ function explainWrong(key, idx, working, then) {
 
 function renderBridge() {
   const row = App.row, j = App.journey, s = strandInfo(row.strand);
+  if (App.doubt && typeof BLDoubt !== 'undefined') BLDoubt.close(App.doubt);
+  App.doubt = null;
   $('bridge-head').innerHTML = `
     <button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button>
     <div><span class="chip" style="background:${s.soft};color:${s.color}">CBSE · Class ${row.cls} · ${esc(row.subject)}</span>
@@ -908,10 +1016,11 @@ function renderBridge() {
   if (st === 'alert') {
     if (!App.bridges.length) {
       html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier CBSE chapter shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Revise it with the flash cards, then jump in with your textbook.</p>
-        <div class="actions">${kitButton()}${explainerButton(row)}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
+        <div class="actions">${kitButton()}${explainerButton(row)}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div>
+        ${flowChart(row)}</div>`;
     } else {
       const tt = translationTable();
-      const tabs = [['hub', 'The bridge', bridgeHub(row, App.bridges)], ['xlate', 'Old → new', tt], ['map', 'Map', bridgeMap(row, App.bridges)], ['list', `Earlier chapters (${App.bridges.length})`, `<ul class="sources">${App.bridges.map(sourceLine).join('')}</ul>`]].filter(t => t[2]);
+      const tabs = [['hub', 'The bridge', bridgeHub(row, App.bridges)], ['flow', 'Flowchart', flowChart(row, j ? 'Ready? Take the check →' : '', j ? 'startCheck' : '')], ['xlate', 'Old → new', tt], ['map', 'Map', bridgeMap(row, App.bridges)], ['list', `Earlier chapters (${App.bridges.length})`, `<ul class="sources">${App.bridges.map(sourceLine).join('')}</ul>`]].filter(t => t[2]);
       html += `<div class="panel alert-card">
         <p class="eyebrow">Bridge alert</p>
         <h3>Remember? You already know this.</h3>
@@ -950,7 +1059,9 @@ function renderBridge() {
       <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
       <table class="trans-table"><thead><tr><th></th><th>Before</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="explain-flow"><h4 class="ef-h">The whole chapter as a flowchart</h4>${flowChart(App.row, 'Still unsure? Ask your doubt below ↓', 'focusDoubt')}</div>
       ${deeperBlock(App.row)}
+      <div class="doubt-slot" id="doubt-slot"></div>
       <p class="muted">${currentUserProfile.isGuest ? 'Guests don’t have a teacher linked, so no note was sent.' : 'Your teacher has been sent a short note so they can follow up.'}</p>
       ${guestNudge('Sign up with your class code so your teacher can help next time.')}
       <div class="actions">${kitButton()}<button class="btn" type="button" onclick="playRefresh('${d.verdict}')">▶ Watch the video again</button>
@@ -966,6 +1077,13 @@ function renderBridge() {
     html += practicePanel(App.done ? 'newpart' : j ? 'check' : 'remember');
   }
   body.innerHTML = html;
+  if (st === 'explain' && typeof BLDoubt !== 'undefined') {
+    App.doubt = BLDoubt.mount($('doubt-slot'), doubtCtx(), {
+      speak: typeof isVoiceOn !== 'undefined' && isVoiceOn,
+      title: 'Still have a doubt? Ask me out loud.',
+      greet: `That’s the full explanation for ${row.chapter}. If anything is still unclear, tap the mic and ask me, or type your doubt.`
+    });
+  }
   if (!$('view-bridge').classList.contains('hidden')) {
     if (App.lastState !== st) window.scrollTo({ top: 0, behavior: 'auto' });
     pushRoute('view-bridge');

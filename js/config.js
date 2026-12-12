@@ -4,6 +4,7 @@ window.BL_CONFIG = {
   DIAGNOSE_URL: '/api/diagnose',
   DIAGNOSE_TIMEOUT_MS: 8000,
   NOTES_URL: '/api/notes',
+  DOUBT_URL: '/api/doubt',
   DEFAULT_BOARD: 'CBSE',
   DEFAULT_CLASS: 11,
   LOCAL_TEACHER_KEY: 'TEACH-DEMO'

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const STRANDS = ['maths', 'physics', 'chemistry', 'science'];
-export const BOARDS = ['CBSE', 'ICSE'];
+export const BOARDS = ['CBSE'];
 export const COLUMNS = ['board', 'class', 'subject', 'strand', 'chapter', 'notation', 'concepts', 'journey', 'area'];
 
 export function loadBrowserData(files) {

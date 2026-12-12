@@ -5,11 +5,16 @@ const BLLesson = (() => {
   let runId = 0, paused = false, playing = false;
   let ents = new Map();
   let current = null;
+  let stageAt = [];
+  const cam = { x: 480, y: 270, z: 1 };
 
   const calm = () => (typeof fx !== 'undefined' && fx.calm && fx.calm());
   const now = () => performance.now();
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   const easeIn = t => t * t;
+  const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeBack = t => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  const PAIR = ['#D4FF3F', '#4DE8FF', '#FF9A3D', '#FF5FD2', '#A78BFA'];
   const clamp01 = t => Math.max(0, Math.min(1, t));
 
   function el(id) { return document.getElementById(id); }
@@ -343,21 +348,208 @@ const BLLesson = (() => {
       ctx.globalAlpha = 1;
     },
     eq(e, t) {
+      const step = Math.min(92, (H - e.y - 16) / Math.max(1, e.lines.length));
+      const bh = step - 14;
       e.lines.forEach((line, i) => {
         if (i >= e.shown) return;
-        const p = calm() ? 1 : clamp01((t - (e.times[i] || 0)) / 400);
+        const p = calm() ? 1 : easeOut(clamp01((t - (e.times[i] || 0)) / 500));
         ctx.globalAlpha = p;
         const cur = i === e.shown - 1;
+        const y = e.y + i * step + (1 - p) * 18;
         ctx.fillStyle = cur ? T.cardHi : T.card;
-        rr(80, e.y + i * 92, W - 160, 76, 18); ctx.fill();
+        rr(80, y, W - 160, bh, 18); ctx.fill();
         if (cur) { ctx.strokeStyle = T.violet; ctx.lineWidth = 2; ctx.stroke(); }
-        text(String(i + 1).padStart(2, '0'), 122, e.y + i * 92 + 38, 24, T.accent, 'center', 700, MONO);
-        ctx.font = `500 ${boost(25)}px ${SANS}`;
-        const words = line.split(' ');
-        let l1 = '', l2 = '';
-        words.forEach(w => { if (ctx.measureText(`${l1} ${w}`).width < W - 260 && !l2) l1 = l1 ? `${l1} ${w}` : w; else l2 = l2 ? `${l2} ${w}` : w; });
-        if (l2) { text(l1, 160, e.y + i * 92 + 24, 24, T.ink, 'left', 500); text(l2, 160, e.y + i * 92 + 52, 24, T.ink, 'left', 500); }
-        else text(l1, 160, e.y + i * 92 + 38, 25, T.ink, 'left', 500);
+        text(String(i + 1).padStart(2, '0'), 122, y + bh / 2, 24, cur ? T.accent : T.faint, 'center', 700, MONO);
+        fitText(line, 160, y + bh / 2, W - 280, 24, cur ? T.ink : T.sub, 'left', 500, SANS, 2);
+        ctx.globalAlpha = 1;
+      });
+    },
+    scene(e, t) {
+      const p = calm() ? 1 : easeBack(clamp01((t - e.born) / 800));
+      const fl = calm() ? 0 : Math.sin((t - e.born) / 900) * 6;
+      const g = ctx.createRadialGradient(W / 2, 210, 10, W / 2, 210, 190);
+      g.addColorStop(0, 'rgba(212,255,63,0.25)'); g.addColorStop(1, 'rgba(212,255,63,0)');
+      ctx.globalAlpha = clamp01(p);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W / 2, 210, 190, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(W / 2, 210 + fl); ctx.scale(Math.max(0.01, p), Math.max(0.01, p));
+      ctx.font = `120px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.icon || '💡', 0, 0);
+      ctx.restore();
+      const q = calm() ? 1 : clamp01((t - e.born - 500) / 600);
+      ctx.globalAlpha = q;
+      fitText(e.line, W / 2, 400 + (1 - q) * 16, W - 160, 30, T.ink, 'center', 700, SANS, 2);
+      if (e.tag) text(e.tag.toUpperCase(), W / 2, 60, 16, T.accent, 'center', 700);
+      ctx.globalAlpha = 1;
+    },
+    morph(e, t) {
+      const a = String(e.from).split(' '), b = String(e.to).split(' ');
+      const size = 54;
+      ctx.font = `700 ${boost(size)}px ${MONO}`;
+      const lay = toks => { const ws = toks.map(x => ctx.measureText(x).width); const gap = 22; const tot = ws.reduce((s, w) => s + w, 0) + gap * (toks.length - 1); let x = W / 2 - tot / 2; return ws.map(w => { const c = x + w / 2; x += w + gap; return c; }); };
+      const head = calm() ? 1 : clamp01((t - e.born) / 500);
+      ctx.globalAlpha = head;
+      text(e.fromTag ? e.fromTag.toUpperCase() : 'WHAT YOU KNEW', W / 2, 92, 16, T.cyan, 'center', 700);
+      fitText(e.from, W / 2, 130, W - 200, 28, T.sub, 'center', 600, MONO, 1);
+      ctx.globalAlpha = 1;
+      const same = a.length === b.length;
+      const la = lay(a), lb = lay(b);
+      const n = same ? a.length : 1;
+      let pair = 0, done = true;
+      for (let i = 0; i < n; i++) {
+        const pi = calm() ? 1 : easeInOut(clamp01((t - e.born - 900 - i * 420) / 700));
+        if (pi < 1) done = false;
+        if (!same) {
+          ctx.globalAlpha = 1 - pi; text(e.from, W / 2, 270 - pi * 24, size, T.ink, 'center', 700, MONO);
+          ctx.globalAlpha = pi; text(e.to, W / 2, 270 + (1 - pi) * 24, size, T.accent, 'center', 700, MONO);
+          continue;
+        }
+        const x = la[i] + (lb[i] - la[i]) * pi;
+        if (a[i] === b[i]) { ctx.globalAlpha = 1; text(b[i], x, 270, size, T.ink, 'center', 700, MONO); continue; }
+        const col = PAIR[pair++ % PAIR.length];
+        ctx.globalAlpha = 1 - pi; text(a[i], x, 270 - pi * 34, size, T.sub, 'center', 700, MONO);
+        ctx.globalAlpha = pi; text(b[i], x, 270 + (1 - pi) * 34, size, col, 'center', 700, MONO);
+        if (pi > 0.6) {
+          ctx.globalAlpha = (pi - 0.6) / 0.4;
+          ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+          const w = ctx.measureText(b[i]).width;
+          ctx.beginPath(); ctx.moveTo(x - w / 2, 306); ctx.lineTo(x + w / 2, 306); ctx.stroke();
+          text(`${a[i]} → ${b[i]}`, x, 334, 18, col, 'center', 600, MONO);
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (done && e.note) {
+        const q = calm() ? 1 : clamp01((t - (e.doneAt = e.doneAt || t)) / 500);
+        ctx.globalAlpha = q;
+        ctx.fillStyle = T.card; rr(120, 384, W - 240, 84, 18); ctx.fill();
+        ctx.strokeStyle = T.violet; ctx.lineWidth = 2; ctx.stroke();
+        fitText(e.note, W / 2, 426, W - 290, 22, T.ink, 'center', 500, SANS, 2);
+        ctx.globalAlpha = 1;
+      }
+      text(e.toTag ? e.toTag.toUpperCase() : 'NOW', W / 2, 210, 16, T.accent, 'center', 700);
+    },
+    fbd(e, t) {
+      const cx = e.x || W / 2, cy = e.y || 300;
+      const sz = Math.min(170, 90 + (e.mass || 2) * 10);
+      const p = calm() ? 1 : easeBack(clamp01((t - e.born) / 600));
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(Math.max(0.01, p), Math.max(0.01, p));
+      ctx.fillStyle = T.cardHi; rr(-sz / 2, -sz / 2, sz, sz, 16); ctx.fill();
+      ctx.strokeStyle = T.violet; ctx.lineWidth = 3; ctx.stroke();
+      text(`${e.mass} kg`, 0, 0, 30, T.ink, 'center', 700, MONO);
+      ctx.restore();
+      ctx.strokeStyle = T.line; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - 300, cy + sz / 2); ctx.lineTo(cx + 300, cy + sz / 2); ctx.stroke();
+      const dirs = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+      (e.forces || []).forEach((f, i) => {
+        const q = calm() ? 1 : easeInOut(clamp01((t - e.born - 600 - i * 500) / 600));
+        if (q <= 0) return;
+        const [dx, dy] = dirs[f.dir] || [1, 0];
+        const len = 40 + (f.mag || 1) * 12;
+        const x1 = cx + dx * sz / 2, y1 = cy + dy * sz / 2;
+        const x2 = x1 + dx * len * q, y2 = y1 + dy * len * q;
+        ctx.strokeStyle = f.color || T.orange; ctx.fillStyle = f.color || T.orange; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        const ang = Math.atan2(dy, dx);
+        ctx.beginPath(); ctx.moveTo(x2 + Math.cos(ang) * 14, y2 + Math.sin(ang) * 14);
+        ctx.lineTo(x2 + Math.cos(ang + 2.4) * 16, y2 + Math.sin(ang + 2.4) * 16);
+        ctx.lineTo(x2 + Math.cos(ang - 2.4) * 16, y2 + Math.sin(ang - 2.4) * 16); ctx.closePath(); ctx.fill();
+        if (q > 0.7) text(f.label, x2 + dx * 46 + (dy ? 60 : 0), y2 + dy * 26 - (dx ? 24 : 0), 20, f.color || T.orange, 'center', 700, MONO);
+      });
+      if (e.caption) { const q = calm() ? 1 : clamp01((t - e.born - 600 - (e.forces || []).length * 500) / 500); ctx.globalAlpha = q; fitText(e.caption, W / 2, 70, W - 160, 26, T.accent, 'center', 700, MONO, 1); ctx.globalAlpha = 1; }
+    },
+    energyBars(e, t) {
+      const n = e.labels.length, bw = 120, gap = 90, maxH = 260, base = 430;
+      const total = e.total || Math.max(...e.from.map((v, i) => v + (e.to[i] || 0)), 1);
+      const x0 = W / 2 - (n * bw + (n - 1) * gap) / 2;
+      const p = calm() ? 1 : easeInOut(clamp01((t - e.born - 700) / (e.ms || 2200)));
+      const appear = calm() ? 1 : clamp01((t - e.born) / 500);
+      ctx.globalAlpha = appear;
+      e.labels.forEach((lab, i) => {
+        const v = e.from[i] + (e.to[i] - e.from[i]) * p;
+        const h = (v / total) * maxH;
+        const x = x0 + i * (bw + gap);
+        ctx.strokeStyle = T.line; ctx.lineWidth = 2; rr(x, base - maxH, bw, maxH, 14); ctx.stroke();
+        ctx.fillStyle = PAIR[(i + 1) % PAIR.length];
+        if (h > 1) { rr(x + 4, base - h, bw - 8, h - 4, 10); ctx.fill(); }
+        text(lab, x + bw / 2, base + 28, 22, T.ink, 'center', 700);
+        text(`${Math.round(v)}${e.unit ? ' ' + e.unit : ''}`, x + bw / 2, base - Math.max(h, 0) - 20, 22, T.ink, 'center', 700, MONO);
+      });
+      text(e.title || `Total stays ${total}${e.unit ? ' ' + e.unit : ''}`, W / 2, 80, 26, T.accent, 'center', 700, MONO);
+      ctx.globalAlpha = 1;
+    },
+    curve(e, t) {
+      const x = e.x || 160, y = e.y || 90, w = e.w || 640, h = e.h || 340;
+      const px = v => x + ((v - e.x0) / (e.x1 - e.x0)) * w, py = v => y + h - (v / e.yMax) * h;
+      ctx.strokeStyle = T.sub; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h); ctx.stroke();
+      if (e.xLabel) text(e.xLabel, x + w / 2, y + h + 34, 20, T.sub, 'center', 500);
+      if (e.yLabel) { ctx.save(); ctx.translate(x - 44, y + h / 2); ctx.rotate(-Math.PI / 2); text(e.yLabel, 0, 0, 20, T.sub, 'center', 500); ctx.restore(); }
+      const fn = typeof e.fn === 'function' ? e.fn : (v => v);
+      const p = calm() ? 1 : easeInOut(clamp01((t - e.born) / 1500));
+      const xe = e.x0 + (e.x1 - e.x0) * p;
+      if (e.shade && p >= 1) {
+        const q = calm() ? 1 : clamp01((t - e.born - 1500) / 700);
+        ctx.fillStyle = `rgba(167,139,250,${0.35 * q})`;
+        ctx.beginPath(); ctx.moveTo(px(e.shade[0]), py(0));
+        for (let v = e.shade[0]; v <= e.shade[1] + 1e-9; v += (e.shade[1] - e.shade[0]) / 60) ctx.lineTo(px(v), py(Math.min(e.yMax, fn(v))));
+        ctx.lineTo(px(e.shade[1]), py(0)); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = T.accent; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let v = e.x0, k = 0; v <= xe + 1e-9; v += (e.x1 - e.x0) / 120, k++) { const yy = py(Math.min(e.yMax, fn(v))); if (k) ctx.lineTo(px(v), yy); else ctx.moveTo(px(v), yy); }
+      ctx.stroke();
+      (e.dots || []).forEach((d, i) => {
+        const q = calm() ? 1 : clamp01((t - e.born - 1500 - i * 450) / 400);
+        if (q <= 0) return;
+        ctx.globalAlpha = q; ctx.fillStyle = T.pink;
+        ctx.beginPath(); ctx.arc(px(d[0]), py(d[1]), 8, 0, Math.PI * 2); ctx.fill();
+        if (d[2]) text(d[2], px(d[0]) + 14, py(d[1]) - 22, 18, T.ink, 'left', 600, MONO);
+        ctx.globalAlpha = 1;
+      });
+      if (e.caption && p >= 1) { const q = calm() ? 1 : clamp01((t - e.born - 1700) / 500); ctx.globalAlpha = q; fitText(e.caption, x + w / 2, y - 30, w, 24, T.accent, 'center', 700, MONO, 1); ctx.globalAlpha = 1; }
+    },
+    qhead(e, t) {
+      const p = calm() ? 1 : clamp01((t - e.born) / 500);
+      ctx.globalAlpha = p;
+      ctx.fillStyle = T.card; rr(60, 24, W - 120, 92, 18); ctx.fill();
+      ctx.strokeStyle = T.cyan; ctx.lineWidth = 2; ctx.stroke();
+      text(e.tag || 'THE QUESTION', 84, 44, 14, T.cyan, 'left', 700);
+      fitText(e.text, W / 2, 80, W - 180, 21, T.ink, 'center', 600, SANS, 2);
+      ctx.globalAlpha = 1;
+    },
+    strike(e, t) {
+      const rows = [[e.wrong, false], [e.right, true]].filter(r => r[0]);
+      rows.forEach(([label, ok], i) => {
+        const p = calm() ? 1 : clamp01((t - e.born - 300 - i * 1100) / 500);
+        if (p <= 0) return;
+        const y = 190 + i * 130;
+        ctx.globalAlpha = p;
+        ctx.fillStyle = ok ? 'rgba(212,255,63,0.12)' : 'rgba(255,107,107,0.10)';
+        rr(140, y, W - 280, 96, 20); ctx.fill();
+        ctx.strokeStyle = ok ? T.accent : '#C76B6B'; ctx.lineWidth = 2; ctx.stroke();
+        text(ok ? 'THE RIGHT PATH' : 'THE SLIP', 166, y + 22, 14, ok ? T.accent : '#E08A8A', 'left', 700);
+        fitText(label, W / 2, y + 56, W - 360, 26, ok ? T.ink : '#C9A5A5', 'center', 700, MONO, 1);
+        text(ok ? '✓' : '✗', W - 180, y + 52, 36, ok ? T.accent : '#E08A8A', 'center', 700);
+        if (!ok) {
+          const s = calm() ? 1 : easeInOut(clamp01((t - e.born - 900) / 600));
+          ctx.font = `700 ${boost(26)}px ${MONO}`;
+          const w = Math.min(W - 360, ctx.measureText(label).width);
+          ctx.strokeStyle = '#E08A8A'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(W / 2 - w / 2 - 10, y + 56); ctx.lineTo(W / 2 - w / 2 - 10 + (w + 20) * s, y + 56); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      });
+      if (e.tip) { const q = calm() ? 1 : clamp01((t - e.born - 2500) / 500); ctx.globalAlpha = q; fitText(e.tip, W / 2, 470, W - 200, 22, T.sub, 'center', 500, SANS, 2); ctx.globalAlpha = 1; }
+    },
+    recap(e, t) {
+      text('REMEMBER', W / 2, 70, 18, T.accent, 'center', 700);
+      e.items.forEach((it, i) => {
+        const p = calm() ? 1 : easeBack(clamp01((t - e.born - 300 - i * 700) / 600));
+        if (p <= 0) return;
+        const y = 130 + i * 112;
+        ctx.globalAlpha = clamp01(p);
+        ctx.fillStyle = T.card; rr(100 + (1 - p) * -40, y, W - 200, 92, 18); ctx.fill();
+        ctx.strokeStyle = PAIR[i % PAIR.length]; ctx.lineWidth = 2; ctx.stroke();
+        text(String(i + 1), 146, y + 46, 30, PAIR[i % PAIR.length], 'center', 700, MONO);
+        fitText(it, 190, y + 46, W - 340, 23, T.ink, 'left', 600, SANS, 2);
         ctx.globalAlpha = 1;
       });
     },
@@ -375,6 +567,8 @@ const BLLesson = (() => {
     ctx.setTransform(s, 0, 0, s, 0, 0);
     drawBackground();
     const t = now();
+    stepTweens(cam, t);
+    ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
     ents.forEach(e => {
       stepTweens(e, t);
       const fn = painters[e.type];
@@ -505,7 +699,26 @@ const BLLesson = (() => {
         return;
       }
       case 'say': return say(action.text);
-      case 'clear': ents.clear(); return sleep(200);
+      case 'clear': ents.clear(); resetCam(); return sleep(200);
+      case 'camera': {
+        const ms = action.ms || 1100;
+        tween(cam, 'x', action.x == null ? W / 2 : action.x, ms, easeInOut);
+        tween(cam, 'y', action.y == null ? H / 2 : action.y, ms, easeInOut);
+        tween(cam, 'z', action.z || 1, ms, easeInOut);
+        return sleep(action.wait == null ? ms : action.wait);
+      }
+      case 'scene': add({ type: 'scene', id: 'scene', ...action }); return sleep(action.ms || 1200);
+      case 'morph': {
+        const e = add({ type: 'morph', id: 'morph', ...action });
+        const n = String(e.from).split(' ').length === String(e.to).split(' ').length ? String(e.to).split(' ').length : 1;
+        return sleep(900 + n * 420 + 900);
+      }
+      case 'fbd': add({ type: 'fbd', id: action.id || 'fbd', ...action }); return sleep(800 + (action.forces || []).length * 500 + 600);
+      case 'energyBars': add({ type: 'energyBars', id: 'ebars', ...action }); return sleep(900 + (action.ms || 2200));
+      case 'curve': add({ type: 'curve', id: action.id || 'curve', ...action }); return sleep(1700 + (action.dots || []).length * 450 + (action.shade ? 700 : 0));
+      case 'qhead': add({ type: 'qhead', id: 'qhead', ...action }); return sleep(500);
+      case 'strike': add({ type: 'strike', id: 'strike', ...action }); return sleep(action.tip ? 3000 : 2400);
+      case 'recap': add({ type: 'recap', id: 'recap', ...action }); return sleep(400 + action.items.length * 700);
       case 'wait': return sleep(action.ms || 800);
       case 'actor': {
         const e = add({ type: 'actor', id: action.id, kind: action.kind, x: action.x, y: action.y, size: action.size || 80, label: action.label });
@@ -516,7 +729,7 @@ const BLLesson = (() => {
       case 'move': {
         const e = ents.get(action.id);
         if (!e) return;
-        const ease = action.ease === 'in' ? easeIn : easeOut;
+        const ease = action.ease === 'in' ? easeIn : action.ease === 'out' ? easeOut : easeInOut;
         tween(e, 'x', action.x, action.ms || 900, ease);
         tween(e, 'y', action.y, action.ms || 900, ease);
         if (typeof fx !== 'undefined' && fx.whoosh) fx.whoosh();
@@ -536,19 +749,7 @@ const BLLesson = (() => {
       case 'riseRun': add({ type: 'riseRun', ...action, id: action.id || `rr-${action.graph}` }); return sleep(1000);
       case 'beaker': add({ type: 'beaker', ...action }); return sleep(800 + action.litres * action.perLitre * 350);
       case 'bars': add({ type: 'bars', ...action }); return sleep(action.parts.reduce((a, b) => a + b, 0) * 220 + 400);
-      case 'stage': {
-        const box = el('lesson-stages');
-        if (box) {
-          box.classList.remove('hidden');
-          box.querySelectorAll('li').forEach(li => {
-            const n = Number(li.dataset.n);
-            li.classList.toggle('done', n < action.n);
-            li.classList.toggle('now', n === action.n);
-            if (n === action.n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
-          });
-        }
-        return;
-      }
+      case 'stage': { markStage(action.n); return; }
       case 'bridge': add({ type: 'bridge', id: 'bridge', ...action }); return sleep(action.sources.length * 450 + 1800);
       case 'hub': add({ type: 'hub', id: 'hub', ...action }); return sleep(1800);
       case 'eq': {
@@ -586,27 +787,59 @@ const BLLesson = (() => {
     }
   }
 
+  function resetCam() { delete cam.tweens; cam.x = W / 2; cam.y = H / 2; cam.z = 1; }
+
+  function markStage(n) {
+    const box = el('lesson-stages');
+    if (!box) return;
+    box.classList.remove('hidden');
+    box.querySelectorAll('li').forEach(li => {
+      const k = Number(li.dataset.n);
+      li.classList.toggle('done', k < n);
+      li.classList.toggle('now', k === n);
+      if (k === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+  }
+
+  function renderStages(spec) {
+    const box = el('lesson-stages');
+    if (!box) return;
+    const names = spec.stages || ['What you already know', 'The bridge', 'What’s actually new'];
+    stageAt = [];
+    spec.actions.forEach((a, i) => { if (a.do === 'stage' && stageAt[a.n] == null) stageAt[a.n] = i; });
+    box.innerHTML = names.map((nm, i) => `<li data-n="${i + 1}"><button type="button" ${stageAt[i + 1] == null ? 'disabled' : ''} onclick="BLLesson.jump(${i + 1})"><span>${i + 1}</span>${nm}</button></li>`).join('');
+    box.classList.add('hidden');
+  }
+
+  function jump(n) {
+    if (!current || stageAt[n] == null) return;
+    play(current, stageAt[n]);
+  }
+
   function setProgress(i, n) {
     const bar = el('lesson-progress-fill');
     if (bar) bar.style.width = `${Math.round((i / Math.max(1, n)) * 100)}%`;
   }
 
-  async function play(spec) {
+  async function play(spec, from) {
     stop();
+    const fresh = current !== spec;
     current = spec;
     const id = ++runId;
     paused = false;
     playing = true;
     ents.clear();
+    resetCam();
     el('lesson-ask') && el('lesson-ask').classList.add('hidden');
     const stages = el('lesson-stages');
-    if (stages) { stages.classList.add('hidden'); stages.querySelectorAll('li').forEach(li => li.classList.remove('done', 'now')); }
+    if (fresh || !from) renderStages(spec);
+    setCaption('');
     const t = el('lesson-title');
     if (t) t.textContent = spec.title || 'Lesson';
     updatePauseBtn();
     if (!raf) loop();
     try {
-      for (let i = 0; i < spec.actions.length; i++) {
+      for (let i = from || 0; i < spec.actions.length; i++) {
         if (id !== runId) return;
         setProgress(i, spec.actions.length);
         await run(spec.actions[i]);
@@ -649,7 +882,7 @@ const BLLesson = (() => {
     if (spec && spec.onDone) spec.onDone();
   }
 
-  return { init, play, stop, togglePause, replay, skip, resize };
+  return { init, play, stop, togglePause, replay, skip, resize, jump };
 })();
 
 function stopLessonPlayback() { BLLesson.stop(); }

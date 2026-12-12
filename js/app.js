@@ -43,7 +43,7 @@ function guardView(id) {
 
 function routeFromHash() {
   const [k, id] = location.hash.replace(/^#/, '').split('/');
-  if (k === 'chapter' && id) { const row = decodeURIComponent(id); return { v: 'view-bridge', row, board: row.split('-')[0].toUpperCase(), st: 'alert', stage: 'q' }; }
+  if (k === 'chapter' && id) { const row = decodeURIComponent(id); return { v: 'view-bridge', row, board: 'CBSE', st: 'alert', stage: 'q' }; }
   if (k === 'cluster' && id) return { v: 'view-cluster', cluster: id };
   if (k === 'watch') return { v: 'view-watch', watch: id ? decodeURIComponent(id) : null };
   if (k === 'auth') return { v: 'view-auth', auth: 'signup' };
@@ -112,7 +112,7 @@ function applyRoute(r) {
       else switchView('view-welcome');
       return;
     }
-    if (r && r.board && BLEngine.boards().includes(r.board)) App.board = r.board;
+    App.board = 'CBSE';
     if (r && r.v === 'view-watch') { openWatch(r.watch); return; }
     if (r && r.v === 'view-cluster' && r.cluster && BL_CLUSTERS[r.cluster]) {
       App.cluster = r.cluster; App.clusterResult = null; renderCluster(); switchView('view-cluster'); return;
@@ -122,10 +122,12 @@ function applyRoute(r) {
       if (row) {
         if (!App.row || App.row.id !== row.id) setChapter(row);
         let st = r.st || 'alert';
-        if (['diagnosis', 'retrymiss', 'hint', 'explain'].includes(st) && !App.diag) st = 'alert';
-        if (!App.journey && ['check', 'retry', 'retry2', 'diagnosis', 'retrymiss', 'hint', 'explain', 'practice'].includes(st)) st = 'alert';
+        if (!['alert', 'check', 'retry', 'newpart', 'ok', 'explain', 'plain'].includes(st)) st = 'alert';
+        if (st === 'explain' && !App.diag) st = 'alert';
+        if (!App.journey && ['check', 'retry', 'explain'].includes(st)) st = 'alert';
         App.state = st;
-        App.stage = r.stage || 'q';
+        App.stage = st === 'retry' ? 'r' : 'q';
+        App.explained = App.explained || {};
         renderBridge();
         switchView('view-bridge');
         return;
@@ -176,16 +178,14 @@ function renderSyncPill() {
 }
 
 function renderNavSwitch() {
-  const bsel = $('nav-board'), csel = $('nav-class');
-  if (!bsel || !csel) return;
-  if (!bsel.options.length) BLEngine.boards().forEach(b => bsel.add(new Option(b, b)));
+  const csel = $('nav-class');
+  if (!csel) return;
   if (!csel.options.length) for (let c = 1; c <= 12; c++) csel.add(new Option(`Class ${c}`, c));
-  bsel.value = App.board;
   csel.value = String(App.cls);
 }
 
 function navSwitch(kind, v) {
-  if (kind === 'board') changeBoard(v); else changeClass(v);
+  changeClass(v);
   goHome();
 }
 
@@ -196,7 +196,7 @@ function renderHeader() {
   $('btn-logout').classList.toggle('hidden', !p);
   if (p) {
     const teacher = p.role === 'teacher';
-    $('user-pill').textContent = `${p.avatar || '😎'} ${p.isGuest ? 'Guest' : p.name} · ${teacher ? `Teacher · ${p.classCode || ''}` : `${p.board} · Class ${p.cls}`}`;
+    $('user-pill').textContent = `${p.avatar || '😎'} ${p.isGuest ? 'Guest' : p.name} · ${teacher ? `Teacher · ${p.classCode || ''}` : `CBSE · Class ${p.cls}`}`;
     $('nav-switch').classList.toggle('hidden', teacher);
     if (!teacher) renderNavSwitch();
   }
@@ -236,9 +236,7 @@ function renderAuth() {
   $('auth-role-teacher').classList.toggle('active', App.authRole === 'teacher');
   $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
   $('auth-error').textContent = '';
-  const boardSel = $('auth-board');
-  if (!boardSel.options.length) {
-    BLEngine.boards().forEach(b => boardSel.add(new Option(b, b)));
+  if (!$('auth-class').options.length) {
     for (let c = 1; c <= 12; c++) $('auth-class').add(new Option(`Class ${c}`, c));
     $('auth-class').value = String(window.BL_CONFIG.DEFAULT_CLASS || 11);
   }
@@ -285,7 +283,7 @@ async function submitAuth(ev) {
         email: $('auth-email').value,
         password: $('auth-password').value,
         role: App.authRole,
-        board: $('auth-board').value,
+        board: 'CBSE',
         cls: $('auth-class').value,
         school: $('auth-school').value,
         classCode: App.authRole === 'teacher' ? newClassCode() : $('auth-code').value,
@@ -306,13 +304,14 @@ async function submitAuth(ev) {
 }
 
 function startGuest() {
-  startSession({ uid: 'guest', name: 'Guest', role: 'student', board: window.BL_CONFIG.DEFAULT_BOARD || 'CBSE', cls: window.BL_CONFIG.DEFAULT_CLASS || 11, avatar: '👀', isGuest: true });
+  startSession({ uid: 'guest', name: 'Guest', role: 'student', board: 'CBSE', cls: window.BL_CONFIG.DEFAULT_CLASS || 11, avatar: '👀', isGuest: true });
   BLKinetic.login();
 }
 
 function startSession(profile) {
+  if (profile.board !== 'CBSE') profile = profile.isGuest ? { ...profile, board: 'CBSE' } : BLDB.updateProfile(profile, { board: 'CBSE' });
   currentUserProfile = profile;
-  App.board = BLEngine.boards().includes(profile.board) ? profile.board : BLEngine.boards()[0];
+  App.board = 'CBSE';
   App.cls = Number(profile.cls) || 11;
   renderHeader();
   goHome();
@@ -408,21 +407,13 @@ function subjectTabs(board, cls) {
   const make = (id, name, strands, info) => ({ id, name, strands, icon: info.icon, color: info.color, soft: info.soft, rows: rowsOf(strands) });
   const tabs = [make('maths', 'Mathematics', ['maths'], strandInfo('maths'))];
   if (cls <= 5) tabs.push(make('science', 'EVS / Science', ['science'], strandInfo('science')));
-  else if (board === 'CBSE' && cls <= 10) tabs.push(make('science', 'Science', ['physics', 'chemistry'], strandInfo('science')));
+  else if (cls <= 10) tabs.push(make('science', 'Science', ['physics', 'chemistry'], strandInfo('science')));
   else tabs.push(make('physics', 'Physics', ['physics'], strandInfo('physics')), make('chemistry', 'Chemistry', ['chemistry'], strandInfo('chemistry')));
   return tabs.filter(t => t.rows.length);
 }
 
 function statusLabel(st) {
   return { skipped: 'Skipped ahead', refreshed: 'Refreshed', stuck: 'Teacher notified', cluster: 'Covered in cluster', remembered: 'Remembered' }[st] || st;
-}
-
-function changeBoard(v) {
-  App.board = v;
-  if (currentUserProfile && !currentUserProfile.isGuest) currentUserProfile = BLDB.updateProfile(currentUserProfile, { board: v });
-  else if (currentUserProfile) currentUserProfile.board = v;
-  renderHeader();
-  renderHome();
 }
 
 function changeClass(v) {
@@ -468,7 +459,7 @@ function upgradeJourney(j, row) {
   if (!bank || !(window.BL_ADV || {})[j.bank]) return j;
   const pool = levelPool(j.bank, bank, row.cls, row, App.bridges);
   if (pool.length < 5) return j;
-  const fix = { ...j.fix, maths: { ...j.fix.maths, why: 'Your idea is right. A step in the working slipped. Compare your working with the worked solution below.' } };
+  const fix = { ...j.fix, maths: { ...j.fix.maths, why: 'Your idea is right. A step in the working slipped. The worked steps show exactly where.' } };
   return { ...j, fix, q: buildQ(pool[0]), q2: buildQ(pool[1]), q3: buildQ(pool[2]), r: buildQ(pool[3], true), r2: buildQ(pool[4], true) };
 }
 
@@ -489,7 +480,7 @@ function solutionBlock(q) {
     ${l ? `<p class="solve-link" style="--c:${TYPE_COLOR[l.type] || '#888'}"><span class="sl-t"><b>${esc(TYPE_NAME[l.type] || '')} bridge</b> · ${esc(l.from)}</span><span>${esc(l.text)}</span></p>` : ''}
     <p class="solve-h">Using the bridge</p>
     <ol>${q.sol.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
-    ${q.alt ? `<p class="solve-h">Or without it</p><p class="solve-alt">${esc(q.alt)}</p>` : ''}
+    ${q.alt ? `<p class="solve-h">Or without it</p><p class="solve-alt">${esc(altText(q.alt))}</p>` : ''}
   </div>`;
 }
 
@@ -538,6 +529,8 @@ function setChapter(row) {
   App.partial = 0;
   App.done = false;
   App.selfMarked = false;
+  App.noted = false;
+  App.explained = {};
 }
 
 function openChapter(id) {
@@ -548,11 +541,11 @@ function openChapter(id) {
   switchView('view-bridge');
 }
 
-const STEP_OF = { kit: 'alert', alert: 'alert', check: 'check', ok: 'done', newpart: 'done', diagnosis: 'refresh', practice: 'practice', retry: 'retry', retrymiss: 'retry', hint: 'hint', retry2: 'retry2', explain: 'explain', stuck: 'explain', plain: 'practice' };
+const STEP_OF = { alert: 'alert', check: 'check', retry: 'retry', ok: 'done', newpart: 'done', explain: 'done', plain: 'practice' };
 
 function stepper() {
-  const order = App.journey ? ['alert', 'check', 'refresh', 'practice', 'retry', 'hint', 'retry2', 'done'] : ['alert', 'refresh', 'practice', 'done'];
-  const names = { alert: 'Bridge', check: 'Quick check', refresh: 'Refresh', practice: 'Practise', retry: 'Retry', hint: 'Hint', retry2: 'Last try', done: 'New part', explain: 'Explain' };
+  const order = App.journey ? ['alert', 'check', 'video', 'retry', 'done'] : ['alert', 'practice', 'done'];
+  const names = { alert: 'Bridge', check: 'Quick check', video: 'Video', retry: 'Retry', practice: 'Practise', done: App.state === 'explain' ? 'Explanation' : 'New part' };
   const at = order.indexOf(STEP_OF[App.state] || 'alert');
   return `<ol class="stepper" aria-label="Progress">${order.map((k, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}>${names[k]}</li>`).join('')}</ol>`;
 }
@@ -609,44 +602,67 @@ function deeperBlock(row) {
 function bridgeSteps(row, bridges, j) {
   const subjects = new Set(bridges.map(b => strandInfo(b.row.strand).name));
   const mins = j && j.saved ? `about ${Math.max(15, j.saved)} to ${Math.max(25, j.saved + 5)}` : '15 to 25';
-  return `<p class="bline"><span class="bs done">✓ Detect: ${bridges.length} earlier chapter${bridges.length === 1 ? '' : 's'} in ${[...subjects].join(', ')}</span><span class="bs done">✓ Translate</span><span class="bs now">3 Check</span><span class="bs">4 Diagnose</span></p>
+  return `<p class="bline"><span class="bs done">✓ Detect: ${bridges.length} earlier chapter${bridges.length === 1 ? '' : 's'} in ${[...subjects].join(', ')}</span><span class="bs done">✓ Translate</span><span class="bs now">3 Check: 3 questions</span><span class="bs">4 Wrong? Flash cards, then a video</span></p>
   <p class="saves">⏱ Pass the check and skip the old part: <b>${mins} minutes saved</b> (our estimate).</p>`;
 }
 
-function bridgeHub(row, bridges) {
+function coverOf(row) { return (window.BL_COVER_FORMULAS || {})[`${row.strand}|${row.chapter}`] || null; }
+function notesOf(row) { return (window.BL_CHAPTER_NOTES || {})[row.id] || null; }
+function clipTxt(t, n) { t = String(t || ''); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…` : t; }
+
+function chapterForm(row, cid) {
+  const n = notesOf(row), cov = coverOf(row);
+  return (n && n.f && n.f[0] && n.f[0][0]) || (cov && cov[0]) || row.f || (asOf(cid, row.strand) || {}).f || (BL_CONCEPTS[cid] || {}).form || '';
+}
+
+function hubConcept(row, bridges) {
   const generic = new Set(['rearranging', 'units', 'scientific-notation', 'balance']);
-  const cands = [...new Set([...(row.concepts || []), ...bridges.flatMap(b => b.shared)])].filter(c => {
-    const a = (window.BL_CONCEPT_AS || {})[c];
-    return a && asOf(c, row.strand) && bridges.some(b => b.shared.includes(c) && b.row.strand !== row.strand ? asOf(c, b.row.strand) : false);
-  });
+  const cands = [...new Set([...(row.concepts || []), ...bridges.flatMap(b => b.shared)])].filter(c => (window.BL_CONCEPT_AS || {})[c] && bridges.some(b => b.shared.includes(c)));
   const score = c => (generic.has(c) ? 0 : 100) + (row.concepts || []).includes(c) * 50 + new Set(bridges.filter(b => b.shared.includes(c)).map(b => b.row.strand)).size * 10;
-  const cid = cands.sort((x, y) => score(y) - score(x))[0];
+  return cands.sort((x, y) => score(y) - score(x))[0] || null;
+}
+
+function bridgeHub(row, bridges) {
+  const cid = hubConcept(row, bridges);
   if (!cid) return '';
   const concept = BL_CONCEPTS[cid];
+  const hereF = chapterForm(row, cid);
+  const usedF = new Set([hereF]), usedStrand = new Set(), usedTxt = new Set();
+  const pool = bridges.filter(b => b.shared.includes(cid)).sort((x, y) => y.row.cls - x.row.cls);
   const picked = [];
-  bridges.filter(b => b.shared.includes(cid)).sort((x, y) => y.row.cls - x.row.cls).forEach(b => {
-    const key = b.row.strand;
-    if (key !== row.strand && !picked.some(p => p.row.strand === key) && asOf(cid, key)) picked.push(b);
+  const pick = strict => pool.forEach(b => {
+    if (picked.length >= 3 || picked.includes(b)) return;
+    const f = chapterForm(b.row, cid);
+    if (usedF.has(f) || (strict && usedStrand.has(b.row.strand))) return;
+    picked.push(b); usedF.add(f); usedStrand.add(b.row.strand);
   });
-  const sameStrand = bridges.filter(b => b.shared.includes(cid) && b.row.strand === row.strand).sort((x, y) => y.row.cls - x.row.cls)[0];
-  const cards = [...picked.slice(0, 2).map(b => ({ s: b.row.strand, a: asOf(cid, b.row.strand), tag: `Class ${b.row.cls} · ${strandInfo(b.row.strand).name}`, title: b.row.chapter, here: false }))];
-  if (sameStrand) cards.unshift({ s: row.strand, a: asOf(cid, row.strand), tag: `Class ${sameStrand.row.cls} · ${strandInfo(row.strand).name}`, title: sameStrand.row.chapter, here: false });
-  cards.push({ s: row.strand, a: asOf(cid, row.strand), tag: `Class ${row.cls} · ${strandInfo(row.strand).name}`, title: row.chapter, here: true });
-  const n = cards.length;
-  const xs = n === 4 ? [112, 337, 562, 787] : n === 3 ? [150, 450, 750] : [225, 675];
+  pick(true);
+  pick(false);
+  if (!picked.length) return '';
+  const once = v => { if (!v || usedTxt.has(v)) return ''; usedTxt.add(v); return v; };
+  const strandKey = st => (st === 'science' ? 'physics' : st);
+  const cards = picked.map(b => {
+    const a = asOf(cid, strandKey(b.row.strand)) || {};
+    return { s: b.row.strand, type: b.type, tag: `Class ${b.row.cls} · ${strandInfo(b.row.strand).name}`, title: b.row.chapter, f: chapterForm(b.row, cid), t: once(cap(a.t)), ex: once(a.ex), link: `${TYPE_NAME[b.type]} bridge · here it returns as ${hereF}` };
+  });
+  const n = notesOf(row), a2 = asOf(cid, strandKey(row.strand)) || {};
+  cards.push({ s: row.strand, here: true, tag: `Class ${row.cls} · ${strandInfo(row.strand).name}`, title: row.chapter, f: hereF, t: once(cap(a2.t)) || concept.idea, ex: n ? clipTxt(n.a, 140) : once(a2.ex), link: n ? `New here: ${n.t.slice(0, 3).join(', ')}` : '' });
+  const k = cards.length;
+  const xs = k === 4 ? [112, 337, 562, 787] : k === 3 ? [150, 450, 750] : [225, 675];
   const key = (window.BL_CONCEPT_AS[cid].maths || {}).f;
   return `<div class="cluster-hub bridge-hub">
     <p class="bh-title">The bridge, in one picture</p>
     <div class="hub-core"><span class="k">The idea you already know · ${esc(concept.name)}</span><span class="f">${esc(key && cid !== 'rearranging' ? key : concept.form)}</span><span class="s">${esc(concept.idea)}</span></div>
     <svg class="hub-lines" viewBox="0 0 900 90" preserveAspectRatio="none" aria-hidden="true">
-      ${cards.map((c, i) => `<path d="M450 0 C450 50 ${xs[i]} 40 ${xs[i]} 90" stroke="${strandInfo(c.s).color}" />`).join('')}
+      ${cards.map((c, i) => `<path d="M450 0 C450 50 ${xs[i]} 40 ${xs[i]} 90" stroke="${c.type ? TYPE_COLOR[c.type] : strandInfo(c.s).color}" />`).join('')}
     </svg>
-    <div class="hub-members" style="--cols:${n}">${cards.map(c => `<div class="hub-card ${c.here ? 'hub-here' : ''}" style="--c:${strandInfo(c.s).color}">
+    <div class="hub-members" style="--cols:${k}">${cards.map(c => `<div class="hub-card ${c.here ? 'hub-here' : ''}" style="--c:${strandInfo(c.s).color}">
       <span class="k">${c.here ? '📍 You are here · ' : ''}${esc(c.tag)}</span>
       <span class="ttl">${esc(c.title)}</span>
-      <span class="f">${esc(c.a.f)}</span>
-      <span class="t">${esc(c.a.t)}</span>
-      <span class="ex">${esc(c.a.ex)}</span>
+      <span class="f">${esc(c.f)}</span>
+      ${c.t ? `<span class="t">${esc(c.t)}</span>` : ''}
+      ${c.ex ? `<span class="ex">${esc(c.ex)}</span>` : ''}
+      ${c.link ? `<span class="lk" style="--tc:${c.type ? TYPE_COLOR[c.type] : 'var(--accent)'}">${esc(c.link)}</span>` : ''}
     </div>`).join('')}</div>
   </div>`;
 }
@@ -695,104 +711,195 @@ function bridgeMap(row, bridges) {
   return `<div class="bmap-wrap"><p class="bmap-t">How this chapter connects</p>${svg}${typeLegend(list)}</div>`;
 }
 
-function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function cap(t) { return t && !/^[A-Za-z](\s|,|$)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function altText(t) { return cap(String(t || '').replace(/^without the bridge[:,]?\s*/i, '')); }
 
-function deckHTML(cards) {
-  return `<div class="deck" data-i="0">
-    <p class="deck-count"><span class="deck-n">1</span> of ${cards.length}</p>
-    ${cards.map((c, i) => `<div class="dcard ${i ? 'hidden' : ''}">
-      <p class="dfront">${esc(c.front)}</p>
-      <button class="btn btn-blue dshow" type="button" onclick="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden')">Show the answer</button>
-      <div class="dback hidden"><p class="dmain">${esc(c.back)}</p>${c.points && c.points.length ? `<ul>${c.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>
-    </div>`).join('')}
-    ${cards.length > 1 ? `<div class="actions deck-nav"><button class="btn" type="button" onclick="deckGo(this,-1)">← Previous</button><button class="btn btn-green" type="button" onclick="deckGo(this,1)">Next card →</button></div>` : ''}
-  </div>`;
-}
+const NOTES_KEY = 'bridgelearn_notes_v1:';
+const AI_KINDS = ['about', 'topic', 'term', 'formula', 'bridge', 'example', 'mistake', 'summary', 'why', 'step'];
 
-function deckGo(btn, d) {
-  const deck = btn.closest('.deck');
-  const cards = deck.querySelectorAll('.dcard');
-  let i = Number(deck.dataset.i) + d;
-  i = (i + cards.length) % cards.length;
-  deck.dataset.i = i;
-  cards.forEach((c, n) => c.classList.toggle('hidden', n !== i));
-  deck.querySelector('.deck-n').textContent = i + 1;
-}
+function tidy(cards) { return cards.filter(Boolean).map(c => ({ ...c, points: (c.points || []).filter(Boolean) })); }
 
-function kitData() {
-  const row = App.row, j = App.journey;
-  const cons = (row.concepts || []).map(c => BL_CONCEPTS[c]).filter(Boolean);
-  const bank = BLEngine.bankFor(row, j);
+function bridgeCards(row, bridges, max) {
   const seen = new Set();
-  const earlier = App.bridges.filter(b => !seen.has(b.row.id) && seen.add(b.row.id)).slice(0, 6);
-  const notes = [];
-  notes.push({ h: 'What this chapter is about', items: [row.f ? `Key formula or notation: ${row.f}` : `${row.chapter} (${row.subject}, Class ${row.cls})`, ...cons.map(c => `${c.name}: ${c.idea}${c.form ? ' (' + c.form + ')' : ''}`)] });
-  if (earlier.length) notes.push({ h: 'You met this before', items: earlier.map(b => `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}${b.row.f ? ' (' + b.row.f + ')' : ''}`) });
-  notes.push({ h: 'What is actually new', items: j ? j.next : fallbackNext(row) });
-  notes.push({ h: 'How to revise', items: ['Read the notes once, then cover them and try the flash cards.', 'Say each answer out loud before you flip the card.', 'Finish with a practice game to lock it in.'] });
-  const cards = [];
-  const cids = row.concepts || [];
-  const asLines = cid => ['maths', 'physics', 'chemistry'].filter(st => asOf(cid, st)).map(st => `In ${strandInfo(st).name}: ${asOf(cid, st).f}. ${cap(asOf(cid, st).t)}. For example: ${asOf(cid, st).ex}.`);
-  cids.forEach(cid => {
-    const c = BL_CONCEPTS[cid];
-    if (!c) return;
-    cards.push({ front: `What is ${c.name.toLowerCase()}?`, back: c.idea, points: [`Formula: ${c.form}`, ...asLines(cid).slice(0, 3)] });
-  });
-  const mainCid = cids.find(c => asOf(c, row.strand)) || cids[0];
-  if (row.f) {
-    const a2 = mainCid ? asOf(mainCid, row.strand) : null;
-    cards.push({ front: `Key formula in ${row.chapter}`, back: row.f, points: a2 ? [a2.t.charAt(0).toUpperCase() + a2.t.slice(1), `Example: ${a2.ex}`, `It is the same idea as ${(BL_CONCEPTS[mainCid] || {}).name || 'what you learned earlier'}.`] : [`Learn what each symbol stands for, and its unit.`, `Write it from memory, then check.`] });
-  }
-  earlier.slice(0, 4).forEach(b => {
+  const out = [];
+  bridges.forEach(b => {
+    if (out.length >= max) return;
     const cid = b.shared[0], c = BL_CONCEPTS[cid] || {};
+    const key = `${b.row.strand}|${cid}`;
+    if (seen.has(key)) return;
+    seen.add(key);
     const a1 = asOf(cid, b.row.strand), a2 = asOf(cid, row.strand);
-    cards.push({ front: `Where have you met ${(c.name || 'this idea').toLowerCase()} before?`, back: `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}`, points: [c.idea, a1 ? `Then: ${a1.f}. ${cap(a1.t)}.` : `Then: ${b.row.f || b.row.chapter}`, a2 ? `Now: ${a2.f}. ${cap(a2.t)}.` : `Now: ${row.f || row.chapter}`, a2 ? `Example now: ${a2.ex}` : ''].filter(Boolean) });
+    out.push({
+      kind: 'bridge', color: TYPE_COLOR[b.type],
+      headline: `Class ${b.row.cls} ${strandInfo(b.row.strand).name}: ${b.row.chapter}`,
+      body: `${c.name || 'The same idea'}: ${c.idea || ''}`,
+      points: [`Then: ${chapterForm(b.row, cid)}${a1 ? `, where ${a1.t}` : ''}`, `Now: ${chapterForm(row, cid)}${a2 ? `, where ${a2.t}` : ''}`, `${TYPE_NAME[b.type]} bridge: ${TYPE_LABEL[b.type].toLowerCase()}.`]
+    });
   });
-  if (bank) {
-    const c = BL_CONCEPTS[mainCid] || {};
-    const bkey = (j && j.bank) || c.bank;
-    const advCards = row.cls >= 9 ? ((window.BL_ADV || {})[bkey] || []) : [];
-    advCards.forEach(q => cards.push({ front: q.q, back: `Answer: ${q.a}`, points: [q.link ? `${TYPE_NAME[q.link.type]} bridge · ${q.link.from}: ${q.link.text}` : '', ...(q.sol || []).map((x, i) => `Step ${i + 1}: ${x}`), q.alt || ''].filter(Boolean) }));
-    [...(bank.easy || []).slice(0, row.cls >= 9 ? 1 : 3), ...(bank.medium || []).slice(0, row.cls >= 9 ? 1 : 3)].forEach(q => {
-      const wrong = q.o.filter(x => x !== q.a);
-      cards.push({ front: q.q, back: `Answer: ${q.a}`, points: [c.name ? `Idea used: ${c.name} (${c.form})` : 'Use the formula for this idea.', wrong.length ? `Common wrong answers: ${wrong.join(', ')}` : '', 'Check the units, and which quantity you are solving for.'].filter(Boolean) });
+  return out;
+}
+
+function deckBank(row) {
+  const j = App.journey;
+  const cid = (j && j.concept) || BLEngine.primaryConcept(row);
+  const key = (j && j.bank) || (BL_CONCEPTS[cid] || {}).bank;
+  return { cid, key, bank: (window.BL_BANKS || {})[key] || null, adv: (window.BL_ADV || {})[key] || [] };
+}
+
+function exampleItem(row) {
+  const n = notesOf(row);
+  if (n && n.x) return { q: n.x[0], a: n.x[1], steps: n.x[2] };
+  const { cid, bank, adv } = deckBank(row);
+  if (row.cls >= 9 && adv[0]) return { q: adv[0].q, a: adv[0].a, steps: adv[0].sol, alt: adv[0].alt };
+  const it = bank && ((bank.medium || [])[0] || (bank.easy || [])[0]);
+  if (it) return { q: it.q, a: it.a, steps: [`Use ${(BL_CONCEPTS[cid] || {}).form || 'the formula'}.`, 'Write what is given, then solve for the unknown.', 'Check the answer has the right unit.'] };
+  return null;
+}
+
+function localDeck(row) {
+  const n = notesOf(row), cov = coverOf(row);
+  const cons = (row.concepts || []).map(c => [c, BL_CONCEPTS[c]]).filter(x => x[1]);
+  const nb = App.bridges.length;
+  const cards = [{
+    kind: 'about', headline: row.chapter,
+    body: n ? n.a : `${row.chapter} builds on ${cons.length ? cons.map(x => x[1].name.toLowerCase()).join(' and ') : 'ideas from earlier classes'}. ${cons[0] ? cons[0][1].idea : ''}`.trim(),
+    points: [`Class ${row.cls} · ${row.subject}`, nb ? `${nb} earlier chapter${nb === 1 ? '' : 's'} use the same idea` : 'This chapter starts fresh', row.f ? `Key notation: ${row.f}` : cov ? `Key notation: ${cov[0]}` : '']
+  }];
+  if (n) {
+    cards.push({ kind: 'topics', headline: 'The important topics', body: 'Everything this chapter covers, in order.', points: n.t });
+    n.k.forEach(([term, def]) => cards.push({ kind: 'term', headline: term, body: def }));
+    n.f.forEach(([f, m]) => cards.push({ kind: 'formula', headline: f, body: m }));
+  } else {
+    if (cov) cards.push({ kind: 'formula', headline: 'Key notation in this chapter', body: cov[0], points: cov.slice(1) });
+    cons.forEach(([cid, c]) => {
+      const a = asOf(cid, row.strand === 'science' ? 'physics' : row.strand);
+      cards.push({ kind: 'term', headline: c.name, body: c.idea, points: [`The shape: ${c.form}`, a ? `In ${strandInfo(row.strand).name}: ${a.f}, where ${a.t}.` : '', a ? `Example: ${a.ex}.` : ''] });
     });
   }
-  if (!cards.length) cards.push({ front: `What is the main idea of ${row.chapter}?`, back: 'Write it in one line from your textbook.', points: ['Then check it with your teacher.', 'Try to give one example.'] });
-  return { notes, cards: cards.slice(0, 16), hasBank: !!bank };
+  cards.push(...bridgeCards(row, App.bridges, 3));
+  const ex = exampleItem(row);
+  if (ex) cards.push({ kind: 'example', headline: ex.q, body: `Answer: ${ex.a}`, points: (ex.steps || []).map((s, i) => `Step ${i + 1}: ${s}`).concat(ex.alt ? [`Or without the bridge: ${altText(ex.alt)}`] : []) });
+  if (n) n.m.forEach(m => cards.push({ kind: 'mistake', headline: 'Watch out', body: m }));
+  else {
+    const { cid, bank } = deckBank(row);
+    const it = bank && [...(bank.medium || []), ...(bank.easy || [])].find(q => q.o.some(x => x !== q.a));
+    if (it) cards.push({ kind: 'mistake', headline: 'A common wrong answer', body: `For “${it.q}”, many students pick “${it.o.find(x => x !== it.a)}”. The answer is “${it.a}”.`, points: [cid && BL_CONCEPTS[cid] ? `Go back to the shape: ${BL_CONCEPTS[cid].form}` : ''] });
+    cards.push({ kind: 'mistake', headline: 'Check what you are solving for', body: 'Before you calculate, write down which quantity the question wants and its unit.', points: ['Rearrange first, then put the numbers in.'] });
+  }
+  const b0 = App.bridges[0];
+  cards.push({
+    kind: 'summary', headline: `${row.chapter} in four lines`, body: '',
+    points: [n ? `${n.a.split('. ')[0].replace(/\.$/, '')}.` : cons[0] ? `${cons[0][1].name}: ${cons[0][1].idea}` : row.chapter, n ? `Key formula: ${n.f[0][0]}` : cov ? `Key notation: ${cov[0]}` : '', b0 ? `You met the idea in Class ${b0.row.cls}: ${b0.row.chapter}` : '', n ? `Avoid: ${n.m[0]}` : 'Learn each symbol and its unit.']
+  });
+  return tidy(cards);
 }
 
-function setKit(t) { App.kitTab = t; renderBridge(); }
+function aiCards(cards) { return tidy(cards.map(c => ({ ...c, kind: AI_KINDS.includes(c.kind) ? c.kind : 'topic', ai: true }))); }
 
-function kitPanel() {
-  const k = kitData(), tab = App.kitTab || 'notes';
-  const body = tab === 'notes'
-    ? k.notes.map(n => `<div class="kit-note"><h4>${esc(n.h)}</h4><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')
-    : deckHTML(k.cards);
-  return `<div class="panel kit">
-    <p class="eyebrow">Study kit</p>
-    <h3>${esc(App.row.chapter)}</h3>
-    <div class="view-toggle" role="tablist">
-      <button type="button" class="vt-btn ${tab === 'notes' ? 'active' : ''}" aria-pressed="${tab === 'notes'}" onclick="setKit('notes')">📝 Notes</button>
-      <button type="button" class="vt-btn ${tab === 'cards' ? 'active' : ''}" aria-pressed="${tab === 'cards'}" onclick="setKit('cards')">🃏 Flash cards (${k.cards.length})</button>
-    </div>
-    <div class="kit-body">${body}</div>
-    <div class="actions">
-      ${k.hasBank ? '<button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>' : ''}
-      <button class="btn" type="button" onclick="App.state=\'alert\';renderBridge()">← Back</button>
-      <button class="btn" type="button" onclick="goHome()">Back to chapters</button>
-    </div></div>`;
+async function fetchNotes(payload, ms) {
+  const url = (window.BL_CONFIG || {}).NOTES_URL;
+  if (!url || navigator.onLine === false) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms || 9000);
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && Array.isArray(j.cards) && j.cards.length ? j.cards : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function kitButton() {
-  return '<button class="btn btn-blue" type="button" onclick="App.kitTab=\'notes\';App.state=\'kit\';renderBridge()">📝 Notes &amp; flash cards</button>';
+function briefPayload(row) {
+  return {
+    mode: 'brief', cls: row.cls, subject: row.subject, chapter: row.chapter,
+    concepts: (row.concepts || []).map(c => (BL_CONCEPTS[c] || {}).name || c),
+    bridges: App.bridges.slice(0, 6).map(b => ({ cls: b.row.cls, subject: strandInfo(b.row.strand).name, chapter: b.row.chapter, type: b.type }))
+  };
+}
+
+function openChapterCards() {
+  const row = App.row, j = App.journey;
+  const hand = !!notesOf(row);
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(NOTES_KEY + row.id) || 'null'); } catch (e) {}
+  const canCheck = j && !App.done;
+  const h = BLCards.open({
+    eyebrow: 'Flash cards · chapter brief', title: row.chapter,
+    cards: !hand && cached ? aiCards(cached) : localDeck(row),
+    status: hand ? 'Written by the BridgeLearn team' : cached ? 'AI notes, saved for offline' : '',
+    doneTitle: 'That’s the whole chapter', doneBody: canCheck ? 'Now see if it sticks: three quick questions.' : 'Go back through any card with ← Back.',
+    doneLabel: canCheck ? 'Start the quick check →' : 'Done',
+    onDone: () => { if (canCheck) startCheck(); }
+  });
+  if (hand || cached) return;
+  BLCards.status(h, 'Fetching AI notes…');
+  fetchNotes(briefPayload(row)).then(cards => {
+    if (!cards) { BLCards.status(h, navigator.onLine === false ? 'Offline: built-in cards' : 'Built-in cards'); return; }
+    try { localStorage.setItem(NOTES_KEY + row.id, JSON.stringify(cards)); } catch (e) {}
+    if (BLCards.position() <= 0) BLCards.replace(h, aiCards(cards), 'AI notes loaded');
+    else BLCards.append(h, aiCards(cards), 'AI notes added at the end');
+  });
+}
+
+function kitButton() { return '<button class="btn btn-blue" type="button" onclick="openChapterCards()">🃏 Flash cards</button>'; }
+
+function explainerButton(row) {
+  const x = (window.BL_EXPLAINERS || []).find(e => e.cls === row.cls && e.subject === row.strand && String(e.chapter).toLowerCase() === row.chapter.toLowerCase());
+  return x ? `<button class="btn btn-purple" type="button" onclick="openWatch('${esc(x.id)}')">🎬 3D explainer: ${esc(x.title)}</button>` : '';
+}
+
+function questionCards(key, idx) {
+  const j = App.journey, q = j[key], row = App.row;
+  const [chosen, kind] = q.o[idx];
+  const right = (q.o.find(o => o[1] === 'ok') || [''])[0];
+  const fix = j.fix[kind] || j.fix.idea;
+  const cards = [{ kind: 'answer', headline: kind === 'gone' ? 'No problem. Let’s rebuild it.' : 'Not quite yet', body: kind === 'gone' ? `The answer is “${right}”.` : `You chose “${chosen}”. The answer is “${right}”.`, points: [q.t] }];
+  cards.push({ kind: 'why', headline: CAUSE_LABEL[kind] || 'What went wrong', body: fix.why.replace('{source}', sourceName()), points: [fix.h] });
+  const l = q.link;
+  if (l) cards.push({ kind: 'bridge', color: TYPE_COLOR[l.type], headline: `${TYPE_NAME[l.type]} bridge · ${l.from}`, body: l.text, points: [TYPE_LABEL[l.type]] });
+  else if (App.bridges[0]) cards.push(...bridgeCards(row, App.bridges, 1));
+  const steps = q.sol || fix.steps.map(s => s.replace('{source}', sourceName()));
+  steps.forEach((s, i) => cards.push({ kind: 'step', label: `Step ${i + 1} of ${steps.length}`, headline: i === 0 ? 'Start here' : i === steps.length - 1 ? 'Finish' : 'Next', body: s }));
+  if (q.alt) cards.push({ kind: 'alt', headline: 'Or solve it without the bridge', body: altText(q.alt) });
+  const n = notesOf(row);
+  if (n) {
+    n.f.slice(0, 2).forEach(([f, m]) => cards.push({ kind: 'formula', headline: f, body: m }));
+    cards.push({ kind: 'mistake', headline: 'Watch out', body: n.m[0] });
+  } else {
+    const cid = j.concept || BLEngine.primaryConcept(row), c = BL_CONCEPTS[cid];
+    if (c) {
+      const a = asOf(cid, row.strand === 'science' ? 'physics' : row.strand);
+      cards.push({ kind: 'term', headline: c.name, body: c.idea, points: [`The shape: ${c.form}`, a ? `Here: ${a.f}, where ${a.t}.` : '', a ? `Example: ${a.ex}.` : ''] });
+    }
+  }
+  return tidy(cards);
+}
+
+function explainWrong(key, idx, working, then) {
+  const j = App.journey, q = j[key];
+  const right = (q.o.find(o => o[1] === 'ok') || [''])[0];
+  let went = false;
+  const go = () => { if (went) return; went = true; then.fn(); };
+  const h = BLCards.open({
+    eyebrow: 'Explanation · flash cards', title: 'Let’s look at that one', cards: questionCards(key, idx),
+    doneTitle: 'Got it?', doneBody: 'Carry on. The full explanation is waiting at the end if you need it.', doneLabel: then.label,
+    onDone: go, onClose: go
+  });
+  if (!working || working.trim().length < 3) return;
+  BLCards.status(h, 'AI is reading your working…');
+  fetchNotes({ mode: 'explain', cls: App.row.cls, chapter: App.row.chapter, question: q.t, correct: right, chosen: q.o[idx][0], working: working.slice(0, 600), bridge: (j.map || []).map(m => `${m[0]}: ${m[1]} → ${m[2]}`).join('; ') }, 8000)
+    .then(cards => { if (cards) BLCards.append(h, aiCards(cards), 'AI added cards about your working'); else BLCards.status(h, ''); });
 }
 
 function renderBridge() {
   const row = App.row, j = App.journey, s = strandInfo(row.strand);
   $('bridge-head').innerHTML = `
     <button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button>
-    <div><span class="chip" style="background:${s.soft};color:${s.color}">${esc(row.board)} · Class ${row.cls} · ${esc(row.subject)}</span>
+    <div><span class="chip" style="background:${s.soft};color:${s.color}">CBSE · Class ${row.cls} · ${esc(row.subject)}</span>
     <h2>${esc(row.chapter)}</h2></div>`;
   const body = $('bridge-body');
   let html = stepper();
@@ -800,8 +907,8 @@ function renderBridge() {
 
   if (st === 'alert') {
     if (!App.bridges.length) {
-      html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier chapter in the ${esc(row.board)} syllabus shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Jump straight in with your textbook, or revise the basics with notes and flash cards first.</p>
-        <div class="actions">${kitButton()}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
+      html += `<div class="panel"><h3>This one starts fresh</h3><p class="lead">No earlier CBSE chapter shares an idea with ${esc(row.chapter)}, so there’s nothing to bridge from. Revise it with the flash cards, then jump in with your textbook.</p>
+        <div class="actions">${kitButton()}${explainerButton(row)}${nextChapter(row) ? `<button class="btn" type="button" onclick="openChapter('${nextChapter(row).id}')">Next: ${esc(nextChapter(row).chapter)} →</button>` : ''}<button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
     } else {
       const tt = translationTable();
       const tabs = [['hub', 'The bridge', bridgeHub(row, App.bridges)], ['xlate', 'Old → new', tt], ['map', 'Map', bridgeMap(row, App.bridges)], ['list', `Earlier chapters (${App.bridges.length})`, `<ul class="sources">${App.bridges.map(sourceLine).join('')}</ul>`]].filter(t => t[2]);
@@ -811,90 +918,52 @@ function renderBridge() {
         <p class="lead">${esc(j ? j.lead : `This chapter reuses ideas you met earlier: ${App.bridges[0].shared.map(c => (BL_CONCEPTS[c] || {}).name || c).join(', ')}.`)}</p>
         <div class="actions top-actions">
           ${j ? `<button class="btn btn-green" type="button" onclick="startCheck()">Take the ${j.q3 ? 3 : 2}-question check →</button>
-                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the refresher</button>
-                 ${kitButton()}`
-              : `<button class="btn btn-green" type="button" onclick="playRefresh(null)">▶ Watch the refresher</button>
                  ${kitButton()}
+                 <button class="btn" type="button" onclick="playRefresh(null)">▶ Watch the video</button>`
+              : `${kitButton()}
+                 <button class="btn btn-green" type="button" onclick="playRefresh(null)">▶ Watch the video</button>
                  <button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>
                  <button class="btn" type="button" onclick="markRemembered()">I remember this →</button>`}
+          ${explainerButton(row)}
         </div>
         ${bridgeSteps(row, App.bridges, j)}
         <div class="view-toggle btabs" role="tablist">${tabs.map((t, i) => `<button type="button" class="vt-btn ${i ? '' : 'active'}" data-tab="${t[0]}" onclick="showBridgeTab('${t[0]}')">${esc(t[1])}</button>`).join('')}</div>
         ${tabs.map((t, i) => `<div class="btab-panel ${i ? 'hidden' : ''}" data-panel="${t[0]}">${t[2]}</div>`).join('')}
       </div>`;
     }
-  } else if (st === 'kit') {
-    html += kitPanel();
-  } else if (st === 'check' || st === 'retry' || st === 'retry2') {
+  } else if (st === 'check' || st === 'retry') {
     html += checkForm();
   } else if (st === 'ok' || st === 'newpart') {
     html += newPartPanel();
-  } else if (st === 'diagnosis') {
-    const d = App.diag, fix = j.fix[d.verdict];
-    const why = d.misconception || fix.why.replace('{source}', sourceName());
-    html += `<div class="panel diag-card c-${d.verdict}">
-      <p class="eyebrow">Diagnosis</p>
-      ${App.partial ? `<p class="muted small">You got ${App.partial} of ${App.total || 2} right. This is about the one that slipped.</p>` : ''}
-      <h3>${esc(fix.h)}</h3>
-      <p class="lead">${esc(why)}</p>
-      <p class="badges"><span class="badge">${esc(CAUSE_LABEL[d.verdict])}</span><span class="badge soft">${esc(SOURCE_LABEL[d.source] || d.source)}</span></p>
-      ${solutionBlock(d.qObj)}
-      <div class="actions"><button class="btn btn-blue" type="button" onclick="playRefresh('${d.verdict}')">▶ Watch the quick refresher</button>
-      <button class="btn" type="button" onclick="openPractice()">Skip to practice</button></div></div>`;
-  } else if (st === 'retrymiss') {
-    const d = App.diag, fix = j.fix[d.verdict];
-    html += `<div class="panel diag-card c-${d.verdict}">
-      <p class="eyebrow">Not quite yet</p>
-      <h3>Close. Let’s take one more go.</h3>
-      <p class="lead">${esc(d.misconception || fix.why.replace('{source}', sourceName()))}</p>
-      ${fixSteps(fix)}
-      <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one more question →</button>
-      <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">▶ Watch the refresher again</button></div></div>`;
-  } else if (st === 'hint') {
-    const d = App.diag, fix = j.fix[d.verdict];
-    const cards = buildFlashCards(j, fix, d.verdict);
-    html += `<div class="panel hint-card">
-      <p class="eyebrow">Flash-card hints</p>
-      <h3>Flip each card, then try one last question</h3>
-      ${solQ(d) ? `<details class="explain-more"><summary>See the worked solution to a question you missed</summary>${solutionBlock(solQ(d))}</details>` : ''}
-      ${deckHTML(cards)}
-      <div class="actions"><button class="btn btn-green" type="button" onclick="startRetry2()">Try one last question &rarr;</button>
-      <button class="btn" type="button" onclick="playRefresh('${d.verdict}', 'retry2')">&#9654; Watch the refresher again</button></div></div>`;
   } else if (st === 'explain') {
-    const d = App.diag, fix = j.fix[d.verdict];
+    const d = App.diag, fix = j.fix[d.verdict] || j.fix.idea;
     const concept = BL_CONCEPTS[BLEngine.primaryConcept(App.row)] || { name: App.row.chapter, idea: '' };
     const rows = BLEngine.translationRows(App.row, App.bridges, j).slice(0, 4);
     html += `<div class="panel explain-card">
       <p class="eyebrow">Full explanation</p>
       <h3>Here it is, step by step</h3>
+      <p class="badges"><span class="badge">${esc(CAUSE_LABEL[d.verdict])}</span><span class="badge soft">${esc(SOURCE_LABEL[d.source] || d.source)}</span></p>
+      ${d.misconception ? `<p class="lead">${esc(d.misconception)}</p>` : ''}
       ${solQ(d) ? solutionBlock(solQ(d)) : d.qText ? `<div class="explain-note"><h4>The question that slipped</h4><p>${esc(d.qText)}</p><p><b>Answer: ${esc(d.right)}</b></p></div>` : ''}
       <div class="explain-note"><h4>${esc(fix.h)}</h4><p>${esc(fix.why.replace('{source}', sourceName()))}</p>
-      <ol>${fix.steps.map(s => `<li>${esc(s.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
+      <ol>${fix.steps.map(x => `<li>${esc(x.replace('{source}', sourceName()))}</li>`).join('')}</ol></div>
       <details class="explain-more"><summary>See the bridge as a picture</summary>${bridgeHub(App.row, App.bridges)}</details>
       ${rows.length ? `<div class="explain-note"><h4>The cross-subject link</h4><p>${esc(concept.name)}: ${esc(concept.idea)}</p>
-      <table class="trans-table"><thead><tr><th></th><th>Maths form</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <table class="trans-table"><thead><tr><th></th><th>Before</th><th>Here</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${deeperBlock(App.row)}
-      <p class="muted">Your teacher has been notified so they can follow up.</p>
-      <div class="actions"><button class="btn btn-blue" type="button" onclick="playRefresh('${d.verdict}')">&#9654; Watch the refresher one more time</button>
-      <button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
-    BLDB.setProgress(currentUserProfile, App.row.id, 'stuck');
-    BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} needed the full explanation for "${App.row.chapter}": ${CAUSE_LABEL[d.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
-    renderSyncPill();
-  } else if (st === 'practice') {
-    html += practicePanel('retry');
-  } else if (st === 'plain') {
-    html += practicePanel(App.done ? 'newpart' : 'remember');
-  } else if (st === 'stuck') {
-    const deeper = BLEngine.deeper(App.board, row);
-    html += `<div class="panel stuck-card">
-      <p class="eyebrow">One level deeper</p>
-      <h3>Let’s go back one step further</h3>
-      <p class="lead">${deeper.length ? 'This chapter builds on an idea from even earlier. Start here:' : 'Your teacher will pick the right earlier topic with you.'}</p>
-      ${deeper.length ? `<ul class="sources">${deeper.map(d => sourceLine({ row: d.row, type: d.row.strand === row.strand ? 'vertical' : 'diagonal' })).join('')}</ul>` : ''}
-      <p class="note">${currentUserProfile.isGuest ? 'Guests don’t have a teacher linked, so no note was sent.' : 'We sent your teacher a short note so they can help you with this.'}</p>
+      <p class="muted">${currentUserProfile.isGuest ? 'Guests don’t have a teacher linked, so no note was sent.' : 'Your teacher has been sent a short note so they can follow up.'}</p>
       ${guestNudge('Sign up with your class code so your teacher can help next time.')}
-      <div class="actions">${deeper.length ? `<button class="btn btn-blue" type="button" onclick="openChapter('${deeper[0].row.id}')">Open ${esc(deeper[0].row.chapter)} →</button>` : ''}
+      <div class="actions">${kitButton()}<button class="btn" type="button" onclick="playRefresh('${d.verdict}')">▶ Watch the video again</button>
+      <button class="btn btn-purple" type="button" onclick="openPractice()">Practise with a game</button>
       <button class="btn" type="button" onclick="goHome()">Back to chapters</button></div></div>`;
+    if (!App.noted) {
+      App.noted = true;
+      BLDB.setProgress(currentUserProfile, App.row.id, 'stuck');
+      BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} needed the full explanation for "${App.row.chapter}": ${CAUSE_LABEL[d.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
+      renderSyncPill();
+    }
+  } else if (st === 'plain') {
+    html += practicePanel(App.done ? 'newpart' : j ? 'check' : 'remember');
   }
   body.innerHTML = html;
   if (!$('view-bridge').classList.contains('hidden')) {
@@ -908,15 +977,16 @@ function renderBridge() {
 
 function checkForm() {
   const j = App.journey;
-  const keys = App.stage === 'q' ? ['q', 'q2', 'q3'].filter(k => j[k]) : [App.stage];
+  const keys = App.stage === 'q' ? ['q', 'q2', 'q3'].filter(k => j[k]) : ['r', 'r2'].filter(k => j[k]);
   const multi = keys.length > 1;
-  const label = App.stage === 'q' ? 'Quick check' : App.stage === 'r2' ? 'Last try' : 'Retry';
+  const label = App.stage === 'q' ? 'Quick check' : 'Retry after the video';
   return `<form class="panel" id="check-form" onsubmit="submitCheck(event)" novalidate>
     <p class="eyebrow"><span id="q-label">${label}${multi ? ` · question 1 of ${keys.length}` : ' · 1 question'}</span></p>
     ${multi ? `<div class="q-progress" aria-hidden="true"><span id="q-bar" style="width:${100 / keys.length}%"></span></div>` : ''}
     ${keys.map((k, n) => `<fieldset class="q-block ${n ? 'hidden' : ''}" data-key="${k}" data-i="${n}"><legend>${esc(j[k].t)}</legend>
       <div class="options">${j[k].o.map((o, i) => `<label class="opt"><input type="radio" name="opt-${k}" value="${i}"><span>${esc(o[0])}</span></label>`).join('')}</div>
-      <details class="working-box"><summary>Add your working for this question <span class="muted">(optional)</span></summary>
+      <p class="q-locked hidden">You’ve seen the explanation for this one, so the answer is locked in.</p>
+      <details class="working-box"><summary>Add your working for this question <span class="muted">(optional, AI reads it if you get it wrong)</span></summary>
       <textarea class="working" rows="2" placeholder="e.g. a = 10 × 2 = 20"></textarea></details></fieldset>`).join('')}
     <p id="check-error" class="error" role="alert"></p>
     <div class="actions">
@@ -925,6 +995,21 @@ function checkForm() {
       <button class="btn btn-green ${multi ? 'hidden' : ''}" type="submit" id="check-submit">Check my answer${multi ? 's' : ''}</button>
     </div>
   </form>`;
+}
+
+function lockBlock(b) {
+  b.querySelectorAll('input[type=radio]').forEach(x => { x.disabled = true; });
+  const n = b.querySelector('.q-locked');
+  if (n) n.classList.remove('hidden');
+}
+
+function wrongUnexplained(b) {
+  const pick = b.querySelector('input:checked');
+  const key = b.dataset.key;
+  if (!pick || App.explained[key]) return null;
+  const idx = Number(pick.value);
+  if (App.journey[key].o[idx][1] === 'ok') return null;
+  return { key, idx, working: (b.querySelector('textarea') || {}).value || '' };
 }
 
 function qShow(i) {
@@ -949,7 +1034,18 @@ function qStep(d) {
     $('check-error').textContent = 'Pick an answer first.';
     return;
   }
-  qShow(Math.max(0, Math.min(blocks.length - 1, cur + d)));
+  const next = Math.max(0, Math.min(blocks.length - 1, cur + d));
+  if (d > 0) {
+    const w = wrongUnexplained(blocks[cur]);
+    if (w) {
+      App.explained[w.key] = true;
+      lockBlock(blocks[cur]);
+      playGentleTrySound();
+      explainWrong(w.key, w.idx, w.working, { label: 'Next question →', fn: () => qShow(next) });
+      return;
+    }
+  }
+  qShow(next);
 }
 
 function newPartPanel() {
@@ -970,6 +1066,7 @@ function newPartPanel() {
       ${nxt ? `<button class="btn btn-blue" type="button" onclick="openChapter('${nxt.id}')">Next: ${esc(nxt.chapter)} →</button>` : ''}
       <button class="btn btn-purple" type="button" onclick="openPractice()">Practise this chapter</button>
       ${kitButton()}
+      ${explainerButton(row)}
       <button class="btn" type="button" onclick="goHome()">Back to chapters</button>
     </div></div>`;
 }
@@ -996,8 +1093,8 @@ function sourceName() {
 
 function practicePanel(mode) {
   const next = {
-    retry: '<button class="btn btn-green" type="button" onclick="startRetry()">I’m ready. Try the retry →</button>',
     newpart: '<button class="btn" type="button" onclick="backToNewPart()">Done practising →</button>',
+    check: '<button class="btn btn-green" type="button" onclick="startCheck()">Take the quick check →</button>',
     remember: '<button class="btn" type="button" onclick="markRemembered()">I’m ready, start the chapter →</button>'
   }[mode];
   return `<div class="panel">
@@ -1012,20 +1109,8 @@ function practicePanel(mode) {
     <div class="actions">${next}</div></div>`;
 }
 
-function buildFlashCards(j, fix, verdict) {
-  const cid = j.concept || BLEngine.primaryConcept(App.row);
-  const c = BL_CONCEPTS[cid] || {};
-  const extra = [c.idea, ...['maths', 'physics', 'chemistry'].filter(st => asOf(cid, st)).slice(0, 2).map(st => `${strandInfo(st).name}: ${asOf(cid, st).f}. ${asOf(cid, st).ex}.`)].filter(Boolean);
-  const cards = fix.steps.map((st, i) => ({ front: `Step ${i + 1}: ${i === 0 ? 'start here' : i === fix.steps.length - 1 ? 'finish' : 'next'}`, back: st.replace('{source}', sourceName()), points: i === 0 ? extra : [] }));
-  (j.map || []).forEach(r => {
-    if (r.length >= 3) cards.push({ front: r[0], back: `${r[1]}  →  ${r[2]}`, points: [`Before: ${r[1]}`, `Now: ${r[2]}`, 'Same idea, new symbols.'] });
-  });
-  return cards.slice(0, 7);
-}
-
-function startCheck() { App.stage = 'q'; App.state = 'check'; renderBridge(); }
-function startRetry() { App.stage = 'r'; App.state = 'retry'; renderBridge(); }
-function startRetry2() { App.stage = 'r2'; App.state = 'retry2'; renderBridge(); }
+function startCheck() { App.stage = 'q'; App.state = 'check'; App.explained = {}; renderBridge(); }
+function startRetry() { App.stage = 'r'; App.state = 'retry'; App.explained = {}; renderBridge(); }
 function backToNewPart() { App.state = 'newpart'; renderBridge(); }
 
 async function submitCheck(ev) {
@@ -1038,6 +1123,15 @@ async function submitCheck(ev) {
     $('check-error').textContent = 'Pick an answer for this question first.';
     return;
   }
+  const lastBlock = blocks[blocks.length - 1];
+  const w = wrongUnexplained(lastBlock);
+  if (w) {
+    App.explained[w.key] = true;
+    lockBlock(lastBlock);
+    playGentleTrySound();
+    explainWrong(w.key, w.idx, w.working, { label: 'See what’s next →', fn: () => { if ($('check-form')) submitCheck({ preventDefault() {} }); } });
+    return;
+  }
   const btn = $('check-submit');
   btn.disabled = true;
   btn.textContent = 'Checking…';
@@ -1047,9 +1141,9 @@ async function submitCheck(ev) {
     const idx = Number(picks[i].value);
     const kind = j[key].o[idx][1];
     const wEl = blocks[i].querySelector('textarea');
-    const w = kind !== 'ok' && wEl ? wEl.value : '';
-    const d = await BLEngine.diagnose({ journey: j, journeyId: App.row.journey, stage: key, optionIndex: idx, working: w, chapterTitle: App.row.chapter });
-    BLDB.recordAttempt(currentUserProfile, { journeyId: App.row.journey, chapterId: App.row.id, stage: key, answer: d.answer, working: w, cause: d.verdict, source: d.source, correct: d.verdict === 'ok' });
+    const wk = kind !== 'ok' && wEl ? wEl.value : '';
+    const d = await BLEngine.diagnose({ journey: j, journeyId: App.row.journey, stage: key, optionIndex: idx, working: wk, chapterTitle: App.row.chapter });
+    BLDB.recordAttempt(currentUserProfile, { journeyId: App.row.journey, chapterId: App.row.id, stage: key, answer: d.answer, working: wk, cause: d.verdict, source: d.source, correct: d.verdict === 'ok' });
     d.qObj = j[key];
     d.qText = j[key].t;
     d.right = (j[key].o.find(o => o[1] === 'ok') || [''])[0];
@@ -1067,51 +1161,21 @@ async function submitCheck(ev) {
     speak(App.firstDiag ? 'You got it. Now focus on the new part.' : 'You already know this. Skip ahead to the new part.');
     return;
   }
-  playGentleTrySound();
-  if (App.stage === 'r' && j.r2) {
-    App.diag = wrong;
-    App.state = 'hint';
-    renderBridge();
-    return;
-  }
-  if (App.stage === 'r2') {
-    App.diag = wrong;
-    App.state = 'explain';
-    renderBridge();
-    return;
-  }
-  if (App.stage === 'r') {
-    BLDB.setProgress(currentUserProfile, App.row.id, 'stuck');
-    BLDB.addNote(currentUserProfile, App.row.id, `${currentUserProfile.name} is still stuck on “${App.row.chapter}” after a refresh and retries: ${CAUSE_LABEL[wrong.verdict].toLowerCase()}. Suggested first: ${sourceName()}.`);
-    App.state = 'stuck';
-    renderBridge();
-    renderSyncPill();
-    return;
-  }
   App.diag = wrong;
-  App.firstDiag = wrong;
-  App.partial = results.filter(d => d.verdict === 'ok').length;
-  App.total = results.length;
-  App.state = 'diagnosis';
+  if (App.stage === 'q') {
+    App.firstDiag = wrong;
+    App.partial = results.filter(d => d.verdict === 'ok').length;
+    App.total = results.length;
+    toast(`${App.partial} of ${App.total} right. ${CAUSE_LABEL[wrong.verdict]}: here’s a short video, then a retry.`, 4200);
+    playRefresh(wrong.verdict, 'retry');
+    return;
+  }
+  App.state = 'explain';
   renderBridge();
-  speak(j.fix[wrong.verdict].h);
 }
 
 function shuffled(list) {
   return list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-}
-
-function boardCallout(row, cid) {
-  const other = row.board === 'CBSE' ? 'ICSE' : 'CBSE';
-  const peer = BLEngine.chapters(other, null, null)
-    .filter(r => (r.concepts || []).includes(cid) && r.strand === row.strand && Math.abs(r.cls - row.cls) <= 1)
-    .sort((x, y) => Math.abs(x.cls - row.cls) - Math.abs(y.cls - row.cls))[0];
-  const rows = [[row.board, `Class ${row.cls} · ${row.chapter}`]];
-  if (peer) rows.push([other, `Class ${peer.cls} · ${peer.chapter}`]);
-  const say = peer
-    ? `In ${row.board} this is in Class ${row.cls}. ${other} teaches the same idea in Class ${peer.cls}, under ${peer.chapter}.`
-    : `In ${row.board} this idea sits in Class ${row.cls}, in ${row.chapter}.`;
-  return { rows, say };
 }
 
 function stageSplit(vis) {
@@ -1120,103 +1184,163 @@ function stageSplit(vis) {
   return [{ do: 'stage', n: 1 }, ...vis.slice(0, mid), { do: 'stage', n: 2 }, ...vis.slice(mid)];
 }
 
-function generatedLesson(row, bridges) {
-  const lead = bridges[0];
-  const cid = (lead && lead.shared[0]) || BLEngine.primaryConcept(row);
-  const concept = BL_CONCEPTS[cid];
-  if (!concept) return [];
-  const sources = bridges.filter(b => b.shared.includes(cid)).slice(0, 3);
-  const mine = strandInfo(row.strand);
-  const tagOf = r => `Class ${r.cls} · ${strandInfo(r.strand).name}`;
-  const bank = BL_BANKS[concept.bank];
-  const out = [];
-  const pickQ = list => list[Math.floor(Math.random() * list.length)];
+const HOOKS = {
+  'direct-proportion': ['🛒', 'Push a trolley twice as hard and it speeds up twice as fast. Double one thing, and the other doubles too.'],
+  'inverse-proportion': ['🚗', 'Drive twice as fast and the trip takes half the time. One goes up, the other comes down.'],
+  'slope-rate': ['⛰️', 'A steeper hill gains more height for every step forward. That steepness is a rate.'],
+  'linear-graphs': ['🚕', 'A taxi fare: a fixed starting charge, then the same amount for every kilometre. That is a straight line.'],
+  rearranging: ['🔁', 'If you know the answer and one part, you can always work back to the missing part.'],
+  balance: ['⚖️', 'A see-saw stays level only when both sides carry the same. Nature keeps the same balance.'],
+  ratio: ['🍋', 'Two cups of juice to three of water tastes the same in a glass or a bucket. The ratio is what matters.'],
+  percentage: ['🏷️', 'A 25 percent discount takes a quarter off any price. Percent means out of every hundred.'],
+  probability: ['🎲', 'Roll a die. One face out of six shows a six. Chance is a fraction of the possibilities.'],
+  mole: ['⚗️', 'Atoms are far too small to count one by one, so chemists count them in packs called moles.'],
+  concentration: ['🧃', 'The same spoon of sugar in a cup or in a bucket. How strong it is depends on the volume.'],
+  'newton-laws': ['🛹', 'A skateboard does not start or stop by itself. A force changes its motion.'],
+  'energy-conservation': ['🎢', 'A roller coaster trades height for speed and back again. The total energy stays the same.'],
+  'area-under-graph': ['🏃', 'Run at 5 metres per second for 4 seconds and you cover 20 metres. That distance is an area on a graph.'],
+  exponential: ['🦠', 'One bacterium becomes 2, then 4, then 8. Multiplying again and again grows very fast.'],
+  'scientific-notation': ['🌌', 'The Sun is 150 billion metres away. Powers of ten make huge and tiny numbers easy.'],
+  units: ['📏', 'A number means nothing without its unit. 5 metres and 5 kilometres are very different walks.']
+};
 
-  out.push({ do: 'stage', n: 1 });
-  let warm = null;
-  if (sources.length) {
-    const first = sources[0].row;
-    out.push({ do: 'say', text: `First, what you already know. In Class ${first.cls} ${strandInfo(first.strand).name}, ${first.chapter} used ${concept.name.toLowerCase()}. ${concept.idea}` });
-  } else {
-    out.push({ do: 'say', text: `First, the idea you need: ${concept.name}. ${concept.idea}` });
-  }
-  if (bank && bank.easy && bank.easy.length) {
-    warm = pickQ(bank.easy);
-    out.push({ do: 'say', text: 'Quick warm-up.' });
-    out.push({ do: 'ask', q: warm.q, options: shuffled(warm.o), correct: warm.a });
-  }
-
-  out.push({ do: 'stage', n: 2 });
-  if (sources.length) {
-    out.push({
-      do: 'bridge',
-      concept: { name: concept.name, form: concept.form },
-      sources: sources.map(b => ({ tag: tagOf(b.row), title: b.row.chapter, color: strandInfo(b.row.strand).color })),
-      target: { tag: `Now · ${tagOf(row)}`, title: row.chapter, color: mine.color }
-    });
-    out.push({ do: 'say', text: `Here is the bridge. ${sources.length > 1 ? 'These chapters all share' : 'Both chapters share'} one idea, ${concept.name.toLowerCase()}. ${row.chapter} is that same idea, wearing new clothes.` });
-    const right = sources[0].row;
-    const mineConcepts = new Set(row.concepts || []);
-    const pool = BLEngine.chapters(App.board, null, null).filter(r =>
-      r.id !== right.id && r.id !== row.id && r.cls <= row.cls && !(r.concepts || []).some(c => mineConcepts.has(c)));
-    const decoys = shuffled(pool).slice(0, 2).map(r => r.chapter);
-    if (decoys.length === 2) {
-      out.push({ do: 'clear' });
-      out.push({ do: 'ask', q: `Which earlier chapter uses ${concept.name.toLowerCase()}?`, options: shuffled([right.chapter, ...decoys]), correct: right.chapter });
-    }
-  } else {
-    out.push({ do: 'say', text: `${row.chapter} builds directly on ${concept.name.toLowerCase()}.` });
-  }
-
-  out.push({ do: 'stage', n: 3 });
-  out.push({ do: 'clear' });
-  const steps = [concept.idea, `The shape to remember: ${concept.form}`, `In ${row.chapter} it comes back with new names. The shape stays the same.`];
-  out.push({ do: 'eq', steps });
-  const callout = boardCallout(row, cid);
-  out.push({ do: 'clear' });
-  out.push({ do: 'table', x: 120, y: 170, rows: callout.rows });
-  out.push({ do: 'say', text: callout.say });
-  if (bank) {
-    const used = new Set(warm ? [warm.q] : []);
-    const pool = (row.cls >= 9 ? levelPool(concept.bank, bank, row.cls, row, App.bridges) : [...shuffled(bank.medium || []), ...shuffled(bank.hard || []), ...shuffled(bank.easy || [])]).filter(q => !used.has(q.q));
-    pool.slice(0, (bank.hard || []).length ? 3 : 2).forEach(item => out.push({ do: 'ask', q: item.q, options: shuffled(item.o), correct: item.a }));
-  }
-  return out;
+function videoConcept(row, j) {
+  const list = [j && j.concept, ...(row.concepts || []), ...App.bridges.flatMap(b => b.shared)].filter(c => c && BL_CONCEPTS[c]);
+  return list.find(c => (window.BL_CONCEPT_AS || {})[c] && c !== 'rearranging' && c !== 'units') || list[0] || null;
 }
 
-function buildRefresh(row, journey, cause) {
-  const lesson = BLEngine.lessonFor(row, journey);
-  const concept = BL_CONCEPTS[BLEngine.primaryConcept(row)] || { name: row.chapter, idea: '' };
-  const fix = journey && cause ? journey.fix[cause] : null;
-  const actions = [{ do: 'title', text: lesson ? lesson.title : concept.name, sub: fix ? fix.h : `Refresher for ${row.chapter}` }];
-  if (lesson || fix) actions.push({ do: 'say', text: fix ? fix.h : `Let’s refresh ${concept.name}. ${concept.idea}` });
-  if (lesson) actions.push(...stageSplit(lesson.visual));
-  else actions.push(...generatedLesson(row, App.bridges || []));
-  if (lesson) {
-    actions.push({ do: 'stage', n: 3 });
-    if (fix) {
-      actions.push({ do: 'clear' });
-      actions.push({ do: 'eq', steps: fix.steps.map(s => s.replace('{source}', sourceName())) });
+function axisLabels(cid, st) {
+  if (cid === 'slope-rate') return { maths: ['x', 'y'], physics: ['time t (s)', 'distance s (m)'], chemistry: ['time t (s)', 'product formed (mol)'] }[st] || ['x', 'y'];
+  return { maths: ['x', 'y'], physics: ['acceleration a (m/s²)', 'force F (N)'], chemistry: ['volume V (L)', 'moles n (mol)'] }[st] || ['x', 'y'];
+}
+
+function conceptVisual(cid, row) {
+  const st = row.strand === 'science' ? 'physics' : row.strand;
+  const a = asOf(cid, st) || {};
+  const c = BL_CONCEPTS[cid] || { name: row.chapter, form: row.f || '', idea: '' };
+  const kText = a.t || 'the constant';
+  const P = { orange: '#FF9A3D', cyan: '#4DE8FF', violet: '#A78BFA', pink: '#FF5FD2', lime: '#D4FF3F' };
+  switch (cid) {
+    case 'direct-proportion':
+    case 'slope-rate':
+    case 'linear-graphs': {
+      const [xl, yl] = axisLabels(cid, st);
+      const lin = cid === 'linear-graphs';
+      return [
+        { do: 'say', text: `Let’s draw it. ${a.f || c.form}.` },
+        { do: 'graph', id: 'g', x: 200, y: 80, w: 560, h: 340, xMax: 5, yMax: 10, points: lin ? [[0, 2], [4, 10]] : [[0, 0], [5, 10]], xLabel: xl, yLabel: yl },
+        { do: 'camera', x: 470, y: 260, z: 1.12, wait: 400 },
+        { do: 'riseRun', graph: 'g', from: lin ? [1, 4] : [1, 2], to: lin ? [3, 8] : [3, 6], run: 2, rise: 4 },
+        { do: 'say', text: `Go 2 across and the line rises 4. Rise over run is 2, everywhere on the line. That fixed number is ${kText}.` },
+        lin ? { do: 'say', text: 'The line starts at 2 on the y axis. That starting value is the intercept, c.' } : { do: 'say', text: 'The line goes through zero. Double one quantity and the other doubles. That is direct proportion.' },
+        { do: 'camera', z: 1 }
+      ];
     }
-    const callout = boardCallout(row, (App.bridges[0] && App.bridges[0].shared[0]) || BLEngine.primaryConcept(row));
-    actions.push({ do: 'clear' });
-    actions.push({ do: 'table', x: 120, y: 170, rows: callout.rows });
-    actions.push({ do: 'say', text: callout.say });
-    if (lesson.ask) actions.push({ do: 'ask', ...lesson.ask });
+    case 'inverse-proportion':
+      return [
+        { do: 'say', text: 'When one quantity goes up and the other comes down so their product stays fixed, the graph is a curve.' },
+        { do: 'curve', fn: x => 12 / x, x0: 1, x1: 6, yMax: 12, xLabel: 'x', yLabel: 'y', dots: [[2, 6, '2 × 6 = 12'], [3, 4, '3 × 4 = 12'], [4, 3, '4 × 3 = 12']], caption: 'x × y = 12 at every point' },
+        { do: 'say', text: 'Every point gives the same product, 12. Double x and y halves.' }
+      ];
+    case 'newton-laws':
+      return [
+        { do: 'say', text: 'Draw the forces on the body. This is a free-body diagram.' },
+        { do: 'fbd', mass: 2, forces: [{ dir: 'right', mag: 5, label: 'F = 10 N', color: P.orange }, { dir: 'up', mag: 3, label: 'N', color: P.cyan }, { dir: 'down', mag: 3, label: 'mg', color: P.violet }], caption: 'a = F ÷ m = 10 ÷ 2 = 5 m/s²' },
+        { do: 'say', text: 'Up and down cancel, so the net force is 10 newtons to the right. Acceleration is net force divided by mass: 5 metres per second squared.' },
+        { do: 'clear' },
+        { do: 'fbd', mass: 4, forces: [{ dir: 'right', mag: 5, label: 'F = 10 N', color: P.orange }, { dir: 'up', mag: 3, label: 'N', color: P.cyan }, { dir: 'down', mag: 3, label: 'mg', color: P.violet }], caption: 'a = 10 ÷ 4 = 2.5 m/s²' },
+        { do: 'say', text: 'Same push, double the mass. The acceleration halves. Mass is the constant k in y equals k x.' }
+      ];
+    case 'energy-conservation':
+      return st === 'chemistry'
+        ? [{ do: 'say', text: 'In a reaction, energy stored in bonds is released as heat. Watch the total.' },
+          { do: 'energyBars', labels: ['In bonds', 'As heat'], from: [80, 0], to: [30, 50], total: 80, unit: 'kJ', title: 'Total stays 80 kJ' },
+          { do: 'say', text: 'Energy moves from bonds to heat, but none is created or destroyed. That is the first law.' }]
+        : [{ do: 'say', text: 'A 1 kilogram ball falls 5 metres. Watch the two kinds of energy.' },
+          { do: 'energyBars', labels: ['Height (PE)', 'Motion (KE)'], from: [50, 0], to: [0, 50], total: 50, unit: 'J', title: 'Total stays 50 J' },
+          { do: 'say', text: 'Height energy turns into motion energy. One bar falls, the other rises, and the total stays 50 joules.' }];
+    case 'balance':
+      return [{ do: 'say', text: 'Balance means both sides always match.' }, { do: 'eq', y: 110, steps: st === 'chemistry' ? ['2H₂ + O₂ → 2H₂O', 'Left side: 4 H atoms and 2 O atoms', 'Right side: 4 H atoms and 2 O atoms', 'Same atoms on both sides, so it is balanced'] : ['2x + 3 = 11', 'Take 3 from both sides: 2x = 8', 'Divide both sides by 2: x = 4', 'Whatever you do to one side, do to the other'] }];
+    case 'ratio':
+      return [{ do: 'say', text: 'A ratio splits a whole into equal parts.' }, { do: 'bars', x: 160, y: 200, w: 640, h: 90, parts: [2, 3], colors: [P.lime, P.cyan], labels: ['2 parts', '3 parts'] }, { do: 'say', text: '2 to 3 means 5 equal parts in all. Two of them are the first quantity, three are the second.' }];
+    case 'percentage':
+      return [{ do: 'say', text: 'Percent means out of a hundred.' }, { do: 'bars', x: 160, y: 200, w: 640, h: 90, parts: [1, 3], colors: [P.pink, P.violet], labels: ['25 out of 100', '75 left'] }, { do: 'say', text: 'One part out of four equal parts is 25 percent: part divided by whole, times 100.' }];
+    case 'probability':
+      return [{ do: 'say', text: 'Probability counts the outcomes you want out of all outcomes.' }, { do: 'bars', x: 160, y: 200, w: 640, h: 90, parts: [1, 5], colors: [P.lime, P.violet], labels: ['a six: 1', 'not a six: 5'] }, { do: 'say', text: 'One favourable outcome out of six equally likely ones: the probability is one sixth.' }];
+    case 'mole':
+    case 'concentration':
+      return [{ do: 'say', text: 'Concentration tells you how many moles sit in each litre.' }, { do: 'beaker', x: 480, y: 430, litres: 1, perLitre: 3, label: '1 L of a 3 mol/L solution' }, { do: 'say', text: 'Moles equal concentration times volume. One litre at 3 moles per litre holds 3 moles. Two litres would hold 6.' }];
+    case 'area-under-graph':
+      return [{ do: 'say', text: 'On a velocity time graph, the area under the line is the distance travelled.' }, { do: 'curve', fn: () => 5, x0: 0, x1: 6, yMax: 8, xLabel: 'time t (s)', yLabel: 'velocity v (m/s)', shade: [0, 4], caption: 'area = 5 × 4 = 20 m' }, { do: 'say', text: 'Height 5, width 4. The shaded area is 20, so the distance is 20 metres.' }];
+    case 'exponential':
+      return [{ do: 'say', text: 'Exponential change multiplies by the same factor each step.' }, { do: 'curve', fn: x => Math.pow(2, x), x0: 0, x1: 4, yMax: 16, xLabel: 'time steps t', yLabel: 'amount N', dots: [[1, 2, '2'], [2, 4, '4'], [3, 8, '8'], [4, 16, '16']], caption: 'N = N₀ × 2ᵗ' }, { do: 'say', text: 'It doubles each step: 2, 4, 8, 16. The curve gets steeper and steeper.' }];
+    case 'scientific-notation':
+      return [{ do: 'eq', y: 110, steps: ['150 000 000 000 m', '= 1.5 × 100 000 000 000 m', '= 1.5 × 10¹¹ m', 'Count the places the point moves: 11'] }];
+    default:
+      return [{ do: 'eq', y: 110, steps: [a.f || c.form, cap(a.t || c.idea) + '.', a.ex ? `For example: ${a.ex}.` : 'Write what is given, then solve for the unknown.'].filter(Boolean) }];
   }
-  actions.push({ do: 'cheer' });
-  actions.push({ do: 'say', text: journey ? 'Nice. Now a quick game, then the retry question.' : 'Nice. Try a quick game to practise.' });
-  return { title: lesson ? lesson.title : concept.name, actions };
+}
+
+function speakable(f) { return String(f).replace(/×/g, 'times').replace(/÷/g, 'divided by').replace(/=/g, 'equals').replace(/Δ/g, 'change in '); }
+
+function buildRefresh(row, j, cause, d, after) {
+  const cid = videoConcept(row, j);
+  const concept = BL_CONCEPTS[cid] || { name: row.chapter, idea: '', form: row.f || '' };
+  const lesson = BLEngine.lessonFor(row, j);
+  const fix = j && cause ? j.fix[cause] : null;
+  const rowSt = row.strand === 'science' ? 'physics' : row.strand;
+  const sources = App.bridges.filter(b => b.shared.includes(cid)).slice(0, 3);
+  const src = sources[0] || App.bridges[0] || null;
+  const a2 = asOf(cid, rowSt);
+  const toF = (a2 && a2.f) || row.f || chapterForm(row, cid) || concept.form;
+  let fromF = src ? ((asOf(cid, src.row.strand === 'science' ? 'physics' : src.row.strand) || {}).f || chapterForm(src.row, cid)) : concept.form;
+  let fromTag = src ? `Before · Class ${src.row.cls} ${strandInfo(src.row.strand).name}` : 'The shape you know';
+  if (fromF === toF) { fromF = ((window.BL_CONCEPT_AS || {})[cid] || {}).maths ? BL_CONCEPT_AS[cid].maths.f : concept.form; fromTag = `The shape you know · ${concept.name}`; }
+  const hook = HOOKS[cid] || ['💡', `${row.chapter} uses an idea you already know: ${concept.name.toLowerCase()}.`];
+  const n = notesOf(row);
+  const out = [{ do: 'stage', n: 1 }, { do: 'title', text: lesson ? lesson.title : concept.name, sub: fix ? fix.h : `Refresher · ${row.chapter}` }, { do: 'scene', icon: hook[0], line: hook[1], tag: concept.name }, { do: 'say', text: hook[1] }];
+  if (d && fix) out.push({ do: 'say', text: d.misconception || fix.why.replace('{source}', sourceName()) });
+  if (sources.length) {
+    out.push({ do: 'clear' });
+    out.push({ do: 'bridge', concept: { name: concept.name, form: concept.form }, sources: sources.map(b => ({ tag: `Class ${b.row.cls} · ${strandInfo(b.row.strand).name}`, title: b.row.chapter, color: TYPE_COLOR[b.type] || strandInfo(b.row.strand).color })), target: { tag: `Now · Class ${row.cls} · ${strandInfo(row.strand).name}`, title: row.chapter, color: strandInfo(row.strand).color } });
+    out.push({ do: 'say', text: `You have met this before, in ${sources.map(b => `Class ${b.row.cls} ${b.row.chapter}`).join(', and ')}. ${sources.length > 1 ? 'They all use' : 'It uses'} ${concept.name.toLowerCase()}. ${row.chapter} is the same idea in new clothes.` });
+  }
+  if (fromF && toF && fromF !== toF) {
+    out.push({ do: 'stage', n: 2 }, { do: 'clear' });
+    out.push({ do: 'morph', from: fromF, to: toF, fromTag, toTag: `Now · ${row.chapter}`, note: a2 ? `${cap(a2.t)}. For example: ${a2.ex}.` : concept.idea });
+    out.push({ do: 'say', text: `${src && !/shape/.test(fromTag) ? `In ${src.row.chapter} you wrote` : 'You know the shape'} ${speakable(fromF)}. Here it becomes ${speakable(toF)}. ${a2 ? cap(a2.t) + '.' : ''}` });
+  }
+  out.push({ do: 'stage', n: 3 }, { do: 'clear' });
+  if (lesson) {
+    out.push(...lesson.visual);
+    if (lesson.ask) out.push({ do: 'ask', ...lesson.ask });
+  } else out.push(...conceptVisual(cid, row));
+  out.push({ do: 'stage', n: 4 }, { do: 'clear' });
+  const q = solQ(d);
+  if (d && d.qText) {
+    out.push({ do: 'qhead', text: d.qText, tag: 'THE QUESTION THAT SLIPPED' });
+    out.push({ do: 'strike', wrong: d.answer && d.verdict !== 'gone' ? d.answer : '', right: d.right, tip: q && q.alt ? `Or without the bridge: ${altText(q.alt)}` : '' });
+    out.push({ do: 'say', text: d.verdict === 'gone' ? `The answer is ${d.right}. Here is the path.` : `You picked ${d.answer}. The answer is ${d.right}. Here is the path.` });
+  }
+  const ex = q ? { q: q.t, steps: q.sol } : exampleItem(row);
+  if (ex && ex.steps && ex.steps.length) {
+    out.push({ do: 'clear' }, { do: 'qhead', text: ex.q, tag: q ? 'WORKED SOLUTION' : 'WORKED EXAMPLE' }, { do: 'eq', y: 140, steps: ex.steps.slice(0, 4) });
+    if (!q && ex.a) out.push({ do: 'say', text: `So the answer is ${ex.a}.` });
+  } else if (fix) out.push({ do: 'eq', y: 110, steps: fix.steps.map(x => x.replace('{source}', sourceName())).slice(0, 4) });
+  const items = [`${concept.name}: ${concept.idea}`, `Here it is ${toF}${a2 ? `, where ${a2.t}` : ''}`, n ? `Avoid: ${n.m[0]}` : fix ? fix.h : 'Write what is given, solve for the unknown, check the unit'];
+  out.push({ do: 'stage', n: 5 }, { do: 'clear' }, { do: 'recap', items }, { do: 'say', text: items.map(x => speakable(x).replace(/\.$/, '')).join('. ') + '.' });
+  out.push({ do: 'cheer' }, { do: 'say', text: after === 'retry' ? 'Now two fresh questions to lock it in.' : 'Nice. That is the idea.' });
+  return { title: lesson ? lesson.title : concept.name, stages: ['You know this', 'Old → new', 'See it', 'Worked example', 'Recap'], actions: out };
 }
 
 function playRefresh(cause, after) {
-  const spec = buildRefresh(App.row, App.journey, cause);
+  const spec = buildRefresh(App.row, App.journey, cause, cause ? App.diag : null, after);
   spec.onDone = () => {
-    if (after === 'retry2') { App.stage = 'r2'; App.state = 'retry2'; }
-    else if (App.journey && cause) App.state = 'practice';
-    else if (App.journey) App.state = App.done ? 'newpart' : 'alert';
-    else App.state = App.done ? 'newpart' : 'plain';
-    renderBridge();
+    if (after === 'retry') startRetry();
+    else {
+      if (App.state !== 'explain') App.state = App.done ? 'newpart' : App.journey ? 'alert' : 'plain';
+      renderBridge();
+    }
     switchView('view-bridge');
   };
   $('lesson-back').onclick = spec.onDone;
@@ -1227,7 +1351,7 @@ function playRefresh(cause, after) {
 }
 
 function openPractice() {
-  App.state = App.journey && App.firstDiag && !App.done ? 'practice' : 'plain';
+  App.state = 'plain';
   renderBridge();
 }
 
@@ -1250,12 +1374,9 @@ function markRemembered() {
   renderBridge();
 }
 
-function memberName(member, board) { return (member.names && member.names[board]) || member.chapter; }
-
-function findClusterRow(member, cls, board) {
-  board = board || App.board;
-  const name = memberName(member, board).toLowerCase();
-  const rows = BLEngine.chapters(board, null, member.strand);
+function findClusterRow(member, cls) {
+  const name = member.chapter.toLowerCase();
+  const rows = BLEngine.chapters('CBSE', null, member.strand);
   return rows.find(r => r.chapter.toLowerCase() === name && r.cls === cls)
     || rows.find(r => r.chapter.toLowerCase() === name && Math.abs(r.cls - cls) <= 1)
     || null;
@@ -1264,14 +1385,9 @@ function findClusterRow(member, cls, board) {
 function openCluster(id) {
   App.cluster = id;
   App.clusterResult = null;
-  App.clusterView = 'hub';
   renderCluster();
   switchView('view-cluster');
 }
-
-const CLUSTER_VIEWS = [['hub', 'One idea'], ['compare', 'Side by side'], ['boards', 'CBSE vs ICSE']];
-
-function setClusterView(v) { App.clusterView = v; renderCluster(); }
 
 function clusterHub(c, members, progress) {
   const n = members.length;
@@ -1285,56 +1401,29 @@ function clusterHub(c, members, progress) {
         const s = strandInfo(m.strand);
         const covered = m.row && progress[m.row.id];
         return `<div class="hub-card" style="--c:${s.color}">
-          <span class="k">${esc(s.name)} · ${esc(memberName(m, App.board))}</span>
+          <span class="k">${esc(s.name)}${m.row ? ` · Class ${m.row.cls}` : ''}</span>
+          <span class="ttl">${esc(m.chapter)}</span>
           <span class="f">${esc(m.formula)}</span>
-          <span class="t">k is ${esc(m.k)}</span>
-          <span class="ex">${esc(m.example)}</span>
-          <span class="new">Still new here: ${esc(m.new)}</span>
+          <span class="t">The constant k is ${esc(m.k)}</span>
+          <span class="ex"><b>Worked example.</b> ${esc(m.example)}</span>
+          <span class="new"><b>Still new here.</b> ${esc(m.new)}</span>
+          ${m.mistake ? `<span class="warn"><b>Watch out.</b> ${esc(m.mistake)}</span>` : ''}
           ${covered ? '<span class="status s-cluster">✓ Covered</span>' : ''}
+          ${m.row ? `<button class="a11y-btn hub-open" type="button" onclick="openChapter('${m.row.id}')">Open the chapter →</button>` : ''}
         </div>`;
       }).join('')}</div>
+      <p class="muted small hub-foot">Core idea in all ${n}: <b>${esc(c.core)}</b>. Learn it once, use it in every subject.</p>
     </div>`;
-}
-
-function clusterCompare(c, members) {
-  const line = (label, f) => `<tr><th scope="row">${label}</th>${members.map(m => `<td>${f(m)}</td>`).join('')}</tr>`;
-  return `<div class="table-wrap"><table class="cmp-table">
-    <thead><tr><th></th>${members.map(m => `<th style="--c:${strandInfo(m.strand).color}"><span class="dot" style="background:${strandInfo(m.strand).color}"></span>${esc(strandInfo(m.strand).name)}</th>`).join('')}</tr></thead>
-    <tbody>
-      ${line('Chapter', m => `${esc(memberName(m, App.board))}${m.row ? ` <span class="muted">· Class ${m.row.cls}</span>` : ''}`)}
-      ${line('The same idea', m => `<b class="mono">${esc(m.formula)}</b>`)}
-      ${line('The constant k', m => esc(m.k))}
-      ${line('Worked example', m => esc(m.example))}
-      ${line('Still new here', m => esc(m.new))}
-    </tbody></table></div>
-    <p class="muted small">Core idea in all three: <b>${esc(c.core)}</b>. ${esc(c.idea)}</p>`;
-}
-
-function clusterBoards(c) {
-  return `<div class="board-cmp">${c.members.map(m => {
-    const s = strandInfo(m.strand);
-    const cell = board => {
-      const r = findClusterRow(m, c.cls, board);
-      return `<div class="bc-cell"><span class="bc-board">${board}</span>${r
-        ? `<span class="bc-ch">${esc(r.chapter)}</span><span class="muted small">Class ${r.cls} · ${esc(r.subject)}${r.area ? ` · ${esc(r.area)}` : ''}</span>`
-        : '<span class="muted">Not a separate chapter in this board</span>'}</div>`;
-    };
-    return `<div class="bc-row" style="--c:${s.color}"><span class="bc-strand"><span class="dot" style="background:${s.color}"></span>${esc(s.name)}</span>${cell('CBSE')}${cell('ICSE')}</div>`;
-  }).join('')}</div>
-  <p class="muted small">The same idea, as each board words it. Chapter names and the class it appears in can differ.</p>`;
 }
 
 function renderCluster() {
   const c = BL_CLUSTERS[App.cluster];
-  const view = App.clusterView || 'hub';
   const progress = BLDB.getProgress(currentUserProfile);
   const body = $('cluster-body');
   const members = c.members.map(m => ({ ...m, row: findClusterRow(m, c.cls) }));
-  $('cluster-tabs').innerHTML = CLUSTER_VIEWS.map(([k, label]) => `<button type="button" role="tab" class="vt-btn ${view === k ? 'active' : ''}" aria-selected="${view === k}" onclick="setClusterView('${k}')">${label}</button>`).join('');
-  const main = view === 'compare' ? clusterCompare(c, members) : view === 'boards' ? clusterBoards(c) : clusterHub(c, members, progress);
   body.innerHTML = `
-    ${main}
-    <div class="actions"><button class="btn btn-blue" type="button" onclick="playCluster()">▶ Watch the cluster lesson</button></div>
+    ${clusterHub(c, members, progress)}
+    <div class="actions"><button class="btn btn-blue" type="button" onclick="playCluster()">▶ Watch the cluster video</button></div>
     <form class="panel" onsubmit="submitCluster(event)">
       <p class="eyebrow">Mixed check · one question per subject</p>
       ${c.checks.map((q, qi) => `<fieldset class="mixed"><legend><span class="dot" style="background:${strandInfo(q.strand).color}"></span>${esc(strandInfo(q.strand).name)}: ${esc(q.t)}</legend>
@@ -1364,6 +1453,7 @@ function playCluster() {
   const lesson = clusterLesson(c);
   const spec = {
     title: lesson.title,
+    stages: ['The idea', 'Three subjects', 'Check'],
     actions: [{ do: 'title', text: lesson.title, sub: `${c.title}: ${c.core}` }, ...stageSplit(lesson.visual), { do: 'stage', n: 3 }, ...(lesson.ask ? [{ do: 'ask', ...lesson.ask }] : []), { do: 'cheer' }, { do: 'say', text: 'Now try the mixed check: one question per subject.' }],
     onDone: () => { renderCluster(); switchView('view-cluster'); }
   };
@@ -1612,8 +1702,8 @@ async function boot() {
   const restored = BLDB.restore();
   const saved = history.state || routeFromHash();
   if (restored) {
-    currentUserProfile = restored;
-    App.board = BLEngine.boards().includes(restored.board) ? restored.board : BLEngine.boards()[0];
+    currentUserProfile = restored.board === 'CBSE' ? restored : BLDB.updateProfile(restored, { board: 'CBSE' });
+    App.board = 'CBSE';
     App.cls = Number(restored.cls) || 11;
     renderHeader();
     applyRoute(saved);

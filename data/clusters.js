@@ -7,9 +7,9 @@ window.BL_CLUSTERS = {
     concept: 'direct-proportion',
     lesson: 'cluster-proportion',
     members: [
-      { strand: 'maths', chapter: 'Straight Lines', names: { ICSE: 'Straight Lines' }, formula: 'y = m × x', k: 'the slope', example: 'A line with slope 5: at x = 2, y = 10', new: 'Point–slope form, angle between lines' },
-      { strand: 'physics', chapter: 'Laws of Motion', formula: 'F = m × a', k: 'the mass', example: 'Push a 5 kg trolley at 2 m/s²: it takes 10 N', new: 'Forces as vectors, free-body diagrams' },
-      { strand: 'chemistry', chapter: 'Some Basic Concepts of Chemistry', formula: 'n = M × V', k: 'the molarity', example: '2 L of a 5 mol/L solution holds 10 mol', new: 'The mole itself, dilution' }
+      { strand: 'maths', chapter: 'Straight Lines', formula: 'y = m × x', k: 'the slope', example: 'A line with slope 5: at x = 2, y = 10', new: 'Point–slope form, angle between lines', mistake: 'Taking the slope as a y-value. The slope is the multiplier, not the answer.' },
+      { strand: 'physics', chapter: 'Laws of Motion', formula: 'F = m × a', k: 'the mass', example: 'Push a 5 kg trolley at 2 m/s²: it takes 10 N', new: 'Forces as vectors, free-body diagrams', mistake: 'Using one applied force when several act. F is the net force.' },
+      { strand: 'chemistry', chapter: 'Some Basic Concepts of Chemistry', formula: 'n = M × V', k: 'the molarity', example: '2 L of a 5 mol/L solution holds 10 mol', new: 'The mole itself, dilution', mistake: 'Using millilitres. V must be in litres: 250 mL = 0.25 L.' }
     ],
     checks: [
       { strand: 'maths', t: 'A line through the origin has slope 4. What is y when x = 3?', o: [['12', 'ok'], ['4/3', 'maths'], ['4, the slope', 'idea']] },
@@ -25,8 +25,8 @@ window.BL_CLUSTERS = {
     concept: 'ratio',
     lesson: 'concept-ratio',
     members: [
-      { strand: 'maths', chapter: 'Probability', names: { ICSE: 'Statistics and Probability' }, formula: 'P = favourable ÷ total', k: 'the parts', example: '1 part out of 4: P = 1/4', new: 'Sample spaces, complementary events' },
-      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', names: { ICSE: 'Mole Concept and Stoichiometry' }, formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction' }
+      { strand: 'maths', chapter: 'Probability', formula: 'P = favourable ÷ total', k: 'the parts', example: '1 part out of 4: P = 1/4', new: 'Sample spaces, complementary events', mistake: 'Dividing by the other part instead of the total: 1 out of 4 is 1/4, not 1/3.' },
+      { strand: 'chemistry', chapter: 'Chemical Reactions and Equations', formula: '2H₂ + O₂ → 2H₂O', k: 'the mole ratio', example: '2 : 1 : 2 — 4 mol H₂ needs 2 mol O₂', new: 'Types of reactions, oxidation and reduction', mistake: 'Reading the ratio from masses. The coefficients give a mole ratio, not a gram ratio.' }
     ],
     checks: [
       { strand: 'maths', t: 'A bag has 3 red and 1 blue ball. Chance of blue?', o: [['1/4', 'ok'], ['1/3', 'maths'], ['3/4, red is more', 'idea']] },
@@ -40,9 +40,9 @@ window.BL_CLUSTERS = {
     idea: 'How much one quantity changes for each step of another.',
     concept: 'slope-rate',
     members: [
-      { strand: 'maths', chapter: 'Applications of Derivatives', formula: 'm = Δy ÷ Δx', k: 'the slope', example: 'y rises 6 while x rises 2: the slope is 3', new: 'The derivative: the slope at a single point' },
-      { strand: 'physics', chapter: 'Motion in a Straight Line', formula: 'v = Δx ÷ Δt', k: 'the velocity', example: '20 m in 4 s: v = 5 m/s', new: 'Instantaneous velocity and acceleration' },
-      { strand: 'chemistry', chapter: 'Chemical Kinetics', formula: 'rate = Δ[R] ÷ Δt', k: 'the reaction rate', example: 'Concentration falls 0.6 mol/L in 3 s: rate = 0.2 mol/L/s', new: 'Rate laws and order of reaction' }
+      { strand: 'maths', chapter: 'Applications of Derivatives', formula: 'm = Δy ÷ Δx', k: 'the slope', example: 'y rises 6 while x rises 2: the slope is 3', new: 'The derivative: the slope at a single point', mistake: 'Swapping rise and run. It is Δy on top, Δx below.' },
+      { strand: 'physics', chapter: 'Motion in a Straight Line', formula: 'v = Δx ÷ Δt', k: 'the velocity', example: '20 m in 4 s: v = 5 m/s', new: 'Instantaneous velocity and acceleration', mistake: 'Using total distance when the question asks for displacement.' },
+      { strand: 'chemistry', chapter: 'Chemical Kinetics', formula: 'rate = Δ[R] ÷ Δt', k: 'the reaction rate', example: 'Concentration falls 0.6 mol/L in 3 s: rate = 0.2 mol/L/s', new: 'Rate laws and order of reaction', mistake: 'Dropping the sign. Reactants fall, so rate = −Δ[R] ÷ Δt is positive.' }
     ],
     checks: [
       { strand: 'maths', t: 'A line rises 12 while x goes across 3. What is its slope?', o: [['36', 'maths'], ['4', 'ok'], ['12, the rise', 'idea']] },
@@ -57,9 +57,9 @@ window.BL_CLUSTERS = {
     idea: 'What goes in equals what comes out. Nothing is lost.',
     concept: 'balance',
     members: [
-      { strand: 'maths', chapter: 'Linear Equations in Two Variables', names: { ICSE: 'Algebra: Expansions, Factorisation, Simultaneous Linear Equations, Indices, Logarithms' }, formula: 'LHS = RHS', k: 'the balance point', example: '2x + 3 = 11: take 3 from both sides, x = 4', new: 'Two unknowns, solved together' },
-      { strand: 'physics', chapter: 'Work and Energy', names: { ICSE: 'Heat and Energy' }, formula: 'energy in = energy out', k: 'the total energy', example: 'A ball loses 40 J of height energy and gains 40 J of movement energy', new: 'Work, power and the work-energy theorem' },
-      { strand: 'chemistry', chapter: 'Atoms and Molecules', names: { ICSE: 'Chemical Changes and Reactions' }, formula: 'mass in = mass out', k: 'the total mass', example: '4 g of H₂ + 32 g of O₂ makes 36 g of water', new: 'Writing and balancing equations' }
+      { strand: 'maths', chapter: 'Linear Equations in Two Variables', formula: 'LHS = RHS', k: 'the balance point', example: '2x + 3 = 11: take 3 from both sides, x = 4', new: 'Two unknowns, solved together', mistake: 'Changing only one side. Whatever you do to the LHS, do to the RHS.' },
+      { strand: 'physics', chapter: 'Work and Energy', formula: 'energy in = energy out', k: 'the total energy', example: 'A ball loses 40 J of height energy and gains 40 J of movement energy', new: 'Work, power and the work-energy theorem', mistake: 'Forgetting friction. With friction some energy turns into heat, but the total still holds.' },
+      { strand: 'chemistry', chapter: 'Atoms and Molecules', formula: 'mass in = mass out', k: 'the total mass', example: '4 g of H₂ + 32 g of O₂ makes 36 g of water', new: 'Writing and balancing equations', mistake: 'Changing subscripts to balance. Only the numbers in front can change.' }
     ],
     checks: [
       { strand: 'maths', t: '2x + 3 = 11. What is x?', o: [['14', 'maths'], ['4', 'ok'], ['11, the right side', 'idea']] },

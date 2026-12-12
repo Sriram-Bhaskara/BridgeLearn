@@ -1,7 +1,7 @@
 # BridgeLearn - Agent Instructions
 
 ## Project
-Hackathon build (12 hours, 4 people) of BridgeLearn, a learning transfer detector for CBSE and ICSE students in Classes 1–12, covering Maths, Physics, Chemistry and Biology. It is vanilla JS with no build step. Visual style, games and the lesson player are adapted from BloomPath (`d:\BloomPath`). **Never modify BloomPath.**
+Hackathon build (12 hours, 4 people) of BridgeLearn, a learning transfer detector for CBSE students in Classes 1–12 (ICSE is future scope; its data sits unused in `future/icse/`), covering Maths, Physics, Chemistry and Biology. It is vanilla JS with no build step. Visual style, games and the lesson player are adapted from BloomPath (`d:\BloomPath`). **Never modify BloomPath.**
 
 ## Run
 `python -m http.server 8080` in this folder, then open http://localhost:8080. Never open it from `file://`.

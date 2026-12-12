@@ -24,7 +24,7 @@ const Tagging = z.object({
   }))
 });
 
-const SYSTEM = `You tag school syllabus chapters (CBSE and ICSE, Classes 1 to 12, Maths, Physics, Chemistry) with concept ids for BridgeLearn.
+const SYSTEM = `You tag school syllabus chapters (CBSE, Classes 1 to 12, Maths, Physics, Chemistry) with concept ids for BridgeLearn.
 A concept tag means the chapter actually uses that idea, so a student can be reminded of it from another subject or an earlier class.
 
 Concept catalogue (use only these ids):

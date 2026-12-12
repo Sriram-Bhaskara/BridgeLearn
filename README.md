@@ -1,6 +1,6 @@
 # BridgeLearn
 
-**A learning transfer detector for CBSE and ICSE students, Classes 1–12.**
+**A learning transfer detector for CBSE students, Classes 1–12.**
 
 > *"Remember? You already know this."*
 
@@ -69,7 +69,9 @@ After a diagnosis, the student gets help in stages. Each stage runs only if the 
 - Animated lesson player with captions, an on-screen tutor and optional read-aloud.
 - Three practice games (Balloon Pop, Feed the Panda, Treasure Climb). Their difficulty adapts to how the student is doing.
 - A study kit for every chapter: revision notes and flash cards.
-- Concept clusters: one idea taught across three subjects, with a side-by-side view and a CBSE vs ICSE comparison.
+- Concept clusters: one idea taught across three subjects, with a worked example and a common mistake for each.
+- Flash cards: a tap-through chapter brief (topics, terms, formulas, bridges, worked example, mistakes, summary). Class 11–12 Physics, Chemistry and Maths have hand-written notes; other chapters get AI notes from `/api/notes`, saved for offline use.
+- Learning flow: 3 questions → a wrong answer opens explanation flash cards → an animated video on the idea → 2 retry questions → full explanation, one level deeper and a teacher note.
 - A "what's actually new" screen, so study time goes where it is needed.
 
 **For teachers**
@@ -78,7 +80,11 @@ After a diagnosis, the student gets help in stages. Each stage runs only if the 
 - Per-student progress, automatic notes, and CSV export.
 
 **Platform**
-- CBSE and ICSE syllabi for Classes 1–12, covering Maths, Physics, Chemistry and EVS/Science.
+- The CBSE syllabus for Classes 1–12, covering Maths, Physics, Chemistry and EVS/Science.
+
+## Future scope
+
+- ICSE board support. The ICSE syllabus data is kept in `future/icse/` and is not loaded by the app.
 - Offline-first: the app never waits on the network.
 - Accessibility: text scaling, high-contrast mode, read-aloud with voice choice, sound toggle, and support for the reduced-motion setting.
 

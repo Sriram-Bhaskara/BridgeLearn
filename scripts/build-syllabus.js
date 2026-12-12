@@ -25,7 +25,7 @@ records.forEach((r, i) => {
   const cls = Number(r.class);
   const strand = (r.strand || '').toLowerCase();
   const chapter = (r.chapter || '').replace(/\s+/g, ' ');
-  if (!BOARDS.includes(board)) errors.push(`line ${line}: board must be CBSE or ICSE, got "${r.board}"`);
+  if (!BOARDS.includes(board)) errors.push(`line ${line}: board must be CBSE, got "${r.board}"`);
   if (!Number.isInteger(cls) || cls < 1 || cls > 12) errors.push(`line ${line}: class must be 1-12, got "${r.class}"`);
   if (!STRANDS.includes(strand)) errors.push(`line ${line}: strand must be one of ${STRANDS.join('/')}, got "${r.strand}"`);
   if (!chapter) errors.push(`line ${line}: chapter is empty`);

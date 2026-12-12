@@ -10,7 +10,7 @@ const DIAGNOSIS_SCHEMA = {
   required: ['verdict', 'misconception', 'confidence']
 };
 
-const SYSTEM = `You diagnose why a school student (CBSE or ICSE, Classes 1 to 12) got a bridge check wrong in BridgeLearn.
+const SYSTEM = `You diagnose why a school student (CBSE, Classes 1 to 12) got a bridge check wrong in BridgeLearn.
 A bridge check tests whether the student can carry an idea they learned earlier (in another subject or an earlier class) into the new chapter.
 
 Pick exactly one verdict:

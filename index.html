@@ -31,7 +31,6 @@
         </div>
         <span id="user-pill" class="user-pill"></span>
         <span id="nav-switch" class="nav-switch">
-          <label class="sr-only" for="nav-board">Board</label><select id="nav-board" onchange="navSwitch('board', this.value)"></select>
           <label class="sr-only" for="nav-class">Class</label><select id="nav-class" onchange="navSwitch('cls', this.value)"></select>
         </span>
       </div>
@@ -63,7 +62,7 @@
   <main class="container">
     <section id="view-welcome" class="view">
       <div class="hero">
-        <p class="eyebrow">CBSE + ICSE · Class 1–12 · Maths, Physics, Chemistry</p>
+        <p class="eyebrow">CBSE · Class 1–12 · Maths, Physics, Chemistry</p>
         <h1>You already <span class="hl">know this.</span></h1>
         <p class="lead">Every new chapter is built on something you’ve already learned. BridgeLearn finds it, reminds you, and gets you straight to the part that’s actually new.</p>
         <div class="actions">
@@ -84,7 +83,7 @@
           <div><b>1 · Detect</b><span>Open any chapter. We find every earlier chapter built on the same idea.</span></div>
           <div><b>2 · Translate</b><span>“You studied this in Class 9.” Old notation next to new: y = kx becomes F = ma.</span></div>
           <div><b>3 · Check</b><span>A quick check. All right? Skip ahead to the part that is new.</span></div>
-          <div><b>4 · Diagnose</b><span>Wrong? We find if the maths, the idea or the memory slipped, then refresh it.</span></div>
+          <div><b>4 · Explain</b><span>Wrong? Flash cards explain that question at once, then a short animated video refreshes the idea before a retry.</span></div>
         </div>
         <h3>Bridges run across subjects and years</h3>
         <ul class="type-legend big">
@@ -116,8 +115,7 @@
         <label>Email<input id="auth-email" type="email" autocomplete="email" required></label>
         <label>Password<input id="auth-password" type="password" autocomplete="current-password" minlength="6" required></label>
         <div class="signup-only grid2">
-          <label>Board<select id="auth-board"></select></label>
-          <label class="student-only">Class<select id="auth-class"></select></label>
+          <label class="student-only">Class <span class="muted">(CBSE)</span><select id="auth-class"></select></label>
         </div>
         <label class="signup-only">School<input id="auth-school" autocomplete="organization"></label>
         <label class="signup-only student-only">Class code <span class="muted">(optional, ask your teacher)</span><input id="auth-code" autocomplete="off"></label>
@@ -132,7 +130,7 @@
             <button class="btn" type="button" onclick="demoLogin('teacher')">Try Teacher Demo</button>
           </div>
         </div>
-        <p class="muted small">We store your name, board, class, school and what you do in BridgeLearn. We never import marks from school.</p>
+        <p class="muted small">We store your name, class, school and what you do in BridgeLearn. We never import marks from school.</p>
       </form>
     </section>
 
@@ -160,11 +158,7 @@
         <h2 id="lesson-title" tabindex="-1">Lesson</h2>
       </div>
       <div id="lesson-wrap" class="lesson-wrap">
-      <ol id="lesson-stages" class="lesson-stages hidden" aria-label="Lesson stages">
-        <li data-n="1"><span>1</span>What you already know</li>
-        <li data-n="2"><span>2</span>The bridge</li>
-        <li data-n="3"><span>3</span>What’s actually new</li>
-      </ol>
+      <ol id="lesson-stages" class="lesson-stages hidden" aria-label="Video chapters"></ol>
       <div id="lesson-stage" class="lesson-stage">
         <canvas id="lesson-canvas" aria-label="Animated lesson"></canvas>
         <div id="lesson-tutor" class="lesson-tutor" aria-hidden="true"></div>
@@ -187,8 +181,7 @@
     </section>
 
     <section id="view-cluster" class="view hidden">
-      <div class="bridge-head"><button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button><div><span class="chip">Concept cluster</span><h2>One lesson, three syllabi</h2></div></div>
-      <div id="cluster-tabs" class="view-toggle" role="tablist" aria-label="Compare"></div>
+      <div class="bridge-head"><button class="a11y-btn" type="button" onclick="goHome()">← Chapters</button><div><span class="chip">Concept cluster</span><h2>One idea, three subjects</h2></div></div>
       <div id="cluster-body"></div>
     </section>
 
@@ -213,10 +206,11 @@
   <script src="js/config.js"></script>
   <script src="data/concepts.js"></script>
   <script src="data/syllabus/cbse.js"></script>
-  <script src="data/syllabus/icse.js"></script>
   <script src="data/journeys.js"></script>
   <script src="data/questions.js"></script>
   <script src="data/advanced.js"></script>
+  <script src="data/chapter-notes-11.js"></script>
+  <script src="data/chapter-notes-12.js"></script>
   <script src="data/clusters.js"></script>
   <script src="data/lessons.js"></script>
   <script src="js/audio.js"></script>
@@ -230,6 +224,7 @@
   <script src="js/tutor.js"></script>
   <script src="js/games.js"></script>
   <script src="js/lesson.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>

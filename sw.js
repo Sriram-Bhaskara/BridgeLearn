@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'bridgelearn-v26';
+const CACHE_VERSION = 'bridgelearn-v27';
 const PRECACHE = [
   './',
   'index.html',
@@ -24,6 +24,7 @@ const PRECACHE = [
   'js/tutor.js',
   'js/games.js',
   'js/lesson.js',
+  'js/cards.js',
   'js/engine.js',
   'js/db.js',
   'js/app.js',
@@ -31,10 +32,11 @@ const PRECACHE = [
   'data/journeys.js',
   'data/questions.js',
   'data/advanced.js',
+  'data/chapter-notes-11.js',
+  'data/chapter-notes-12.js',
   'data/clusters.js',
   'data/lessons.js',
-  'data/syllabus/cbse.js',
-  'data/syllabus/icse.js'
+  'data/syllabus/cbse.js'
 ];
 
 self.addEventListener('install', (event) => {

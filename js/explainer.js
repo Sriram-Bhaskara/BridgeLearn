@@ -831,7 +831,12 @@ const BLExplain = (() => {
       if (performance.now() - X.holdSince < 9000) { X.t = Math.min(nt, end - 0.03); return; }
     }
     X.holdSince = 0;
-    if (nt >= X.total) { X.t = X.total; pause(); return; }
+    if (nt >= X.total) {
+      X.t = X.total;
+      pause();
+      if (X.onDone && X.el.back) { X.el.back.className = 'btn btn-green'; X.el.back.textContent = 'Continue →'; X.el.back.focus({ preventScroll: true }); }
+      return;
+    }
     X.t = nt;
     const nb = beatAt(X.t);
     if (nb !== bi) narrate(nb, 0);
@@ -920,12 +925,12 @@ const BLExplain = (() => {
     const r = s.recap;
     root.innerHTML = `<div class="xp" style="--xc:${col}">
       <div class="xp-top">
-        <button class="a11y-btn" type="button" data-act="back">← All videos</button>
-        <div class="xp-top-t"><h2 tabindex="-1">${esc(s.title)}</h2><span class="xp-meta">Class ${s.cls} · ${NAMES[s.subject]} · ${esc(s.chapter)}${s.custom ? ' · your script' : ''}</span></div>
+        <button class="a11y-btn" type="button" data-act="back">${X.onDone ? 'Skip video →' : '← All videos'}</button>
+        <div class="xp-top-t"><h2 tabindex="-1">${esc(s.title)}</h2><span class="xp-meta">Class ${s.cls} · ${esc(s.label || NAMES[s.subject])} · ${esc(s.chapter)}${s.custom ? ' · your script' : ''}</span></div>
       </div>
       <div class="xp-stage" id="xp-stage">
         <canvas aria-label="${esc(s.title)} animation" role="img"></canvas>
-        <div class="xp-title hidden" aria-hidden="true"><div class="xp-title-w">${letters}</div><div class="xp-title-s">Class ${s.cls} · ${NAMES[s.subject]}</div></div>
+        <div class="xp-title hidden" aria-hidden="true"><div class="xp-title-w">${letters}</div><div class="xp-title-s">Class ${s.cls} · ${esc(s.label || NAMES[s.subject])}</div></div>
         <div class="xp-hud hidden" aria-live="polite"></div>
         <div class="xp-read hidden"></div>
         <div class="xp-hint hidden">Drag to rotate · scroll to zoom</div>
@@ -954,7 +959,7 @@ const BLExplain = (() => {
     </div>`;
     const q = sel => root.querySelector(sel);
     X.el = {
-      root: q('.xp'), stage: q('.xp-stage'), title: q('.xp-title'), hud: q('.xp-hud'), read: q('.xp-read'), hint: q('.xp-hint'), recap: q('.xp-recap'), cc: q('.xp-cc'), big: q('.xp-big'),
+      root: q('.xp'), back: q('[data-act="back"]'), stage: q('.xp-stage'), title: q('.xp-title'), hud: q('.xp-hud'), read: q('.xp-read'), hint: q('.xp-hint'), recap: q('.xp-recap'), cc: q('.xp-cc'), big: q('.xp-big'),
       scrub: q('.xp-scrub'), chips: q('.xp-chips'), play: q('.xp-play'), time: q('.xp-time'), speed: q('.xp-speed'), voice: q('.xp-voice'), wave: q('.xp-wave'), voicePick: q('.xp-voicepick'), ccBtn: q('.xp-ccbtn'), sizes: q('.xp-sizes'), enc: q('.xp-enc')
     };
     X.canvas = q('canvas');
@@ -971,7 +976,11 @@ const BLExplain = (() => {
   }
 
   function act(a, node) {
-    if (a === 'back') { if (window.openWatch) window.openWatch(null); return; }
+    if (a === 'back') {
+      if (X.onDone) { const f = X.onDone; X.onDone = null; f(); return; }
+      if (window.openWatch) window.openWatch(null);
+      return;
+    }
     if (a === 'toggle') { if (X.playing) pause(); else play(); return; }
     if (a === 'beat') { seek(X.beats[Number(node.dataset.i)].start + 0.01); return; }
     if (a === 'voice') {
@@ -1181,8 +1190,20 @@ Write maths in Unicode (², √, θ, Σ, ∫, ₀), never LaTeX.`;
   }
 
   function show(id) {
+    X.onDone = null;
     const s = id ? byId(id) : null;
     if (s) player(s); else directory();
+  }
+
+  function run(o, onDone) {
+    const s = clean({ ...o, cls: 11, subject: NAMES[o.subject] ? o.subject : 'physics' });
+    if (!s) return false;
+    s.cls = o.cls;
+    s.label = str(o.label, 30);
+    X.onDone = onDone || null;
+    player(s);
+    play();
+    return true;
   }
 
   window.addEventListener('keydown', onKey);
@@ -1190,5 +1211,5 @@ Write maths in Unicode (², √, θ, Σ, ∫, ₀), never LaTeX.`;
   window.addEventListener('resize', () => { if (X.open) resize(); });
   if (tts && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
 
-  return { show, leave: stop, scripts: all, clean, prepare, _x: X };
+  return { show, run, leave: stop, scripts: all, clean, prepare, _x: X };
 })();

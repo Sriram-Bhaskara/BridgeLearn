@@ -1333,7 +1333,73 @@ function buildRefresh(row, j, cause, d, after) {
   return { title: lesson ? lesson.title : concept.name, stages: ['You know this', 'Old → new', 'See it', 'Worked example', 'Recap'], actions: out };
 }
 
+function explainerScene(row, cid) {
+  if (/gravitation/i.test(row.chapter)) return 'orbit';
+  if (/bonding|molecular structure/i.test(row.chapter)) return 'vsepr';
+  if (cid === 'area-under-graph' || (row.strand === 'maths' && /integral|area under/i.test(row.chapter))) return 'riemann';
+  return 'board';
+}
+
+function buildExplainer(row, j, cause, d, after) {
+  const cid = videoConcept(row, j);
+  const concept = BL_CONCEPTS[cid] || { name: row.chapter, idea: '', form: row.f || '' };
+  const lesson = BLEngine.lessonFor(row, j);
+  const fix = j && cause ? j.fix[cause] : null;
+  const rowSt = row.strand === 'science' ? 'physics' : row.strand;
+  const sources = App.bridges.filter(b => b.shared.includes(cid)).slice(0, 3);
+  const src = sources[0] || App.bridges[0] || null;
+  const a2 = asOf(cid, rowSt);
+  const toF = (a2 && a2.f) || row.f || chapterForm(row, cid) || concept.form;
+  let fromF = src ? ((asOf(cid, src.row.strand === 'science' ? 'physics' : src.row.strand) || {}).f || chapterForm(src.row, cid)) : concept.form;
+  if (fromF === toF) fromF = ((window.BL_CONCEPT_AS || {})[cid] || {}).maths ? BL_CONCEPT_AS[cid].maths.f : concept.form;
+  const hook = HOOKS[cid] || ['💡', `${row.chapter} uses an idea you already know: ${concept.name.toLowerCase()}.`];
+  const n = notesOf(row);
+  const q = solQ(d);
+  const sent = s => { const t = String(s || '').trim(); return t ? (/[.!?]$/.test(t) ? t : t + '.') : ''; };
+  const join = a => a.filter(Boolean).map(sent).join(' ');
+  const beats = [];
+  beats.push({ say: join([hook[1], d && fix ? d.misconception || fix.why.replace('{source}', sourceName()) : `Today: ${row.chapter}`]) });
+  const said = sources.length ? `You have met this before, in ${sources.map(b => `Class ${b.row.cls} ${b.row.chapter}`).join(', and ')}. ${sources.length > 1 ? 'They all use' : 'It uses'} ${concept.name.toLowerCase()}` : `The idea underneath is ${concept.name.toLowerCase()}`;
+  const morph = fromF && toF && fromF !== toF ? `You know the shape ${speakable(fromF)}. Here it becomes ${speakable(toF)}` : toF ? `Here it is written ${speakable(toF)}` : '';
+  beats.push({ say: join([said, `${row.chapter} is the same idea in new clothes`, morph, a2 ? cap(a2.t) : concept.idea]), eq: [fromF && fromF !== toF ? fromF : '', toF ? (fromF && fromF !== toF ? `→ ${toF}` : toF) : '', a2 ? cap(a2.t) : ''].filter(Boolean) });
+  const ex = q ? { q: q.t, steps: q.sol } : exampleItem(row);
+  const steps = ex && ex.steps && ex.steps.length ? ex.steps : fix ? fix.steps.map(x => x.replace('{source}', sourceName())) : [a2 && a2.ex ? `For example: ${a2.ex}` : 'Write what is given, then solve for the unknown'];
+  const intro = d && d.qText ? (d.verdict === 'gone' ? `The answer is ${d.right}. Here is the path` : `You picked ${d.answer}. The answer is ${d.right}. Here is the path`) : ex && ex.q ? `Try one. ${ex.q}` : 'Here is how it works';
+  beats.push({ say: join([intro, ...steps.slice(0, 5).map(speakable), !q && ex && ex.a ? `So the answer is ${ex.a}` : '']), eq: steps.slice(0, 6) });
+  const whatIf = q && q.alt ? `What if you forget the bridge? ${altText(q.alt)}` : n && n.m && n.m[0] ? `What if you rush it? A common slip: ${n.m[0]}` : fix ? `What if it goes wrong? ${fix.h}` : `What if the numbers change? ${a2 && a2.ex ? `For example: ${a2.ex}` : 'The same rule still holds'}`;
+  beats.push({ say: join([whatIf, concept.idea ? `Remember: ${concept.idea}` : '']) });
+  const tip = n && n.m && n.m[0] ? `Avoid: ${n.m[0]}` : fix ? fix.h : 'Write what is given, solve for the unknown, check the unit';
+  beats.push({ say: join([`${concept.name}: ${concept.idea}`, toF ? `Here it is ${speakable(toF)}` : '', tip, after === 'retry' ? 'Now two fresh questions to lock it in' : 'Nice. That is the idea']) });
+  return {
+    id: `refresh-${row.id}`,
+    subject: rowSt,
+    label: strandInfo(row.strand).name,
+    cls: row.cls,
+    chapter: row.chapter,
+    title: lesson ? lesson.title : concept.name,
+    scene: explainerScene(row, cid),
+    terms: [concept.name, row.chapter],
+    beats: beats.map(b => ({ say: b.say, eq: b.eq && b.eq.length ? b.eq : undefined })),
+    recap: { f: toF || concept.form, s: `${concept.name}: ${concept.idea}`, u: a2 ? cap(a2.t) : '', tip }
+  };
+}
+
 function playRefresh(cause, after) {
+  const done = () => {
+    if (after === 'retry') startRetry();
+    else {
+      if (App.state !== 'explain') App.state = App.done ? 'newpart' : App.journey ? 'alert' : 'plain';
+      renderBridge();
+    }
+    switchView('view-bridge');
+  };
+  if (typeof BLExplain !== 'undefined' && BLExplain.run) {
+    const script = buildExplainer(App.row, App.journey, cause, cause ? App.diag : null, after);
+    App.watchId = null;
+    restoringRoute = true;
+    try { switchView('view-watch'); } finally { restoringRoute = false; }
+    if (BLExplain.run(script, done)) return;
+  }
   const spec = buildRefresh(App.row, App.journey, cause, cause ? App.diag : null, after);
   spec.onDone = () => {
     if (after === 'retry') startRetry();
